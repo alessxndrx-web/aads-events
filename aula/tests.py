@@ -90,7 +90,9 @@ class Control(TestCase):
         self.assertEqual(self.client.get('/control/').status_code,200)
         path='/rectoria/aula/inscripcion/'
         def accion(k):return self.client.post(path,dict(action=k,_selected_action=self.r.pk,index=0))
-        self.assertContains(accion('exportar'),self.r.correo)
+        export=accion('exportar')
+        self.assertContains(export,self.r.correo)
+        self.assertContains(export,'puntos_sobre_3')
         accion('emitir')
         self.assertFalse(Certificado.objects.exists())
         Inscripcion.objects.update(asistencia=True)
@@ -100,3 +102,22 @@ class Control(TestCase):
         self.assertContains(self.client.get(url),'vigente')
         Certificado.objects.update(revocado=True)
         self.assertContains(self.client.get(url),'Revocado')
+
+    def test_pausa_y_reapertura(self):
+        rector=Client()
+        rector.force_login(User.objects.create_superuser('director',password=secrets.token_hex()))
+        lab=Laboratorio.objects.get(codigo='LAB-001')
+        path=f'/rectoria/aula/laboratorio/{lab.pk}/change/'
+        for publicado in (False,True):
+            datos={'_save':'Guardar'}
+            if publicado:datos['publicado']='on'
+            self.assertEqual(rector.post(path,datos).status_code,302)
+            self.assertEqual('LAB-001' in self.client.get('/estado/').json()['labs'],publicado)
+            self.assertEqual(self.client.get('/?lab=LAB-001').status_code,200 if publicado else 302)
+            self.assertEqual(self.client.get('/?lab=LAB-005').status_code,200)
+    def test_reintento(self):
+        url='/?lab=LAB-001'
+        for opcion in (0,1):
+            self.client.post(url,dict(paso=0,opcion=opcion,fuente=1,razon='Cálculo de porcentaje verificado'))
+        avance=Avance.objects.get()
+        self.assertEqual((avance.paso,avance.intentos,avance.intento_set.count()),(1,2,2))

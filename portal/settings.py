@@ -139,7 +139,7 @@ EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'
 if os.getenv('PGDATABASE'):
     DATABASES={'default':dict(ENGINE='django.db.backends.postgresql',NAME=os.environ['PGDATABASE'],
       HOST=os.environ['PGHOST'],PORT=os.getenv('PGPORT','5432'),USER=os.environ['PGUSER'],
-      PASSWORD=os.environ['PGPASSWORD'],OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer'})}
+      PASSWORD=os.environ['PGPASSWORD'],OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer',**({'sslrootcert':os.environ['PGSSLROOTCERT']} if LIVE else {})})}
 if LIVE:
     if not os.getenv('PGDATABASE') or len(SECRET_KEY)<50: raise RuntimeError('Revisar PostgreSQL y secreto')
     ALLOWED_HOSTS=[os.environ['AADS_HOST']]

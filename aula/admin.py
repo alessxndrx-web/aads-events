@@ -34,8 +34,15 @@ def exportar(modeladmin,request,qs):
     res=HttpResponse(content_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename=inscripciones.csv'})
     w=csv.writer(res)
     fields=['codigo','nombre','correo','pais','experiencia','estado','fecha','asistencia','publicidad','condiciones']
-    w.writerow(fields)
-    for row in qs.values_list(*fields):
+    w.writerow(fields+['puntos_sobre_3','laboratorios_completos'])
+    resultados=dict(Resultado.objects.values_list('alumno_id','puntos'))
+    completos={}
+    for avance in Avance.objects.select_related('laboratorio'):
+        caso=CASOS.get(avance.laboratorio.codigo)
+        if caso and avance.version==caso['version'] and avance.paso==len(caso['preguntas']):
+            completos[avance.alumno_id]=completos.get(avance.alumno_id,0)+1
+    for uid,*row in qs.values_list('usuario_id',*fields):
+        row.extend([resultados.get(uid,''),completos.get(uid,0)])
         w.writerow([("'" if str(v).lstrip().startswith(('=','+','-','@')) else '')+str(v) for v in row])
     for obj in qs:modeladmin.log_change(request,obj,'Exportación CSV')
     return res

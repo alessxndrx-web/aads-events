@@ -1,5 +1,7 @@
 import os, subprocess, sys, time, urllib.request, secrets, concurrent.futures, statistics
 from playwright.sync_api import sync_playwright
+if os.getenv('AADS_ENV')=='production' or os.getenv('PGDATABASE'):
+    raise RuntimeError('Solo SQLite de ensayo')
 base='http://127.0.0.1:8884'
 p=subprocess.Popen([sys.executable,'-m','waitress','--listen=127.0.0.1:8884','--threads=8','portal.wsgi:application'],stderr=subprocess.DEVNULL)
 def carga(i):
@@ -14,7 +16,7 @@ try:
         if carga(0)>=0:break
         time.sleep(.5)
     with sync_playwright() as pw:
-        if os.getenv('AADS_ENV')=='production':raise RuntimeError()
+        fallos=[]
         for engine,options in [(pw.chromium,dict(channel='chrome')),(pw.chromium,dict(channel='msedge')),(pw.firefox,{})]:
             try:
                 b=engine.launch(timeout=35000,**options)
@@ -58,8 +60,10 @@ try:
                 print(options or 'firefox','OK 360 768 1440 y retorno',flush=True)
                 b.close()
             except Exception as exc:
+                fallos.append(str(options))
                 print(options or 'firefox',repr(exc)[:300],flush=True)
                 if 'b' in locals():b.close()
+        if fallos:raise RuntimeError('Revisar navegadores '+str(fallos))
 finally:
     p.terminate()
     p.wait()
