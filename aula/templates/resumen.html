@@ -1,0 +1,6 @@
+<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><title>Control en vivo</title><link rel="stylesheet" href="/static/aula.css"><main><a href="/rectoria/">Rectoría</a><h1>Control en vivo</h1>
+<a href="/rectoria/aula/evento/1/change/">Sala, avisos, evaluación y Meet</a> · <a href="/rectoria/aula/laboratorio/">Laboratorios</a> · <a href="/rectoria/aula/inscripcion/">Lista y asistencia</a> · <a href="/rectoria/aula/incidencia/">Incidencias ({{incidentes}} abiertas)</a>
+<article><h2>{{total}} inscripciones · {{confirmadas}} confirmadas</h2>{{activos}} accesos en los últimos 15 minutos (aproximación de actividad). Asistencia {{asistencia}} · Elegibles por asistencia {{elegibles}}
+<p>{% for p in paises %}{{p.pais}} · {{p.n}}　{% endfor %}</p>
+{% for k,i,c in labs %}<p>{{k}} · {{i}} iniciados · {{c}} completos</p>{% endfor %}
+<h3>Notas</h3>{% for n in notas %}{{n.puntos}}/3 · {{n.n}} participantes {% empty %}Sin entregas{% endfor %}</article></main></html>
