@@ -14,7 +14,8 @@ urlpatterns+=[
  path('enviado/',auth.PasswordResetDoneView.as_view(template_name='clave.html')),
  path('clave/<uidb64>/<token>/',auth.PasswordResetConfirmView.as_view(template_name='clave.html',success_url='/'),name='password_reset_confirm')]
 
-from aula.admin import resumen
+from aula.admin import resumen,operar
+urlpatterns.append(path("control/operar/",admin.site.admin_view(operar)))
 urlpatterns.append(path('control/',admin.site.admin_view(resumen)))
 from aula.seguridad import segundo,verificar,reenviar
 urlpatterns += [path('factor/',segundo),path('verificar/',verificar),path('reenviar/',reenviar)]

@@ -3,6 +3,18 @@
 <div class="hero dark"><div><small>Masterclass · 20 dic</small><h2>Control en vivo</h2>
 {{evento.get_fase_display}} · Sala {% if evento.sala and evento.fase == 'activo' %}abierta{% else %}cerrada{% endif %} · Meet {% if evento.meet %}configurado{% else %}pendiente{% endif %} · Evaluación {% if evento.evaluacion and evento.fase == 'activo' %}abierta{% else %}cerrada{% endif %}<p>{{evento.aviso}}</p>
 <a href="/rectoria/aula/evento/1/change/">Gestionar sala, avisos y evaluación →</a></div><div><h2>{{confirmadas}} / {{total}}</h2>Inscripciones confirmadas</div></div>
+<section class="box"><small>Operaciones · {{evento.get_fase_display}}</small>
+<form class="row" method="post" action="/control/operar/">{% csrf_token %}
+{% if evento.abierto %}<button name="accion" value="cerrar_abierto">Pausar altas</button>{% elif evento.fase == "activo" or evento.fase == "preparacion" %}<button name="accion" value="abrir_abierto">Abrir altas</button>{% endif %}
+{% if evento.fase == 'activo' %}
+{% if evento.sala %}<button name="accion" value="cerrar_sala">Cerrar sala</button>{% else %}<button name="accion" value="abrir_sala">Abrir Meet</button>{% endif %}
+{% if evento.evaluacion %}<button name="accion" value="cerrar_evaluacion">Cerrar evaluación</button>{% else %}<button name="accion" value="abrir_evaluacion">Abrir evaluación</button>{% endif %}
+{% else %}<button name="accion" value="activo">Habilitar fase de clase</button>{% endif %}</form>
+{% if evento.fase == 'activo' %}<div class="row">{% for lab in actividades %}<form action="/control/operar/" method="post">{% csrf_token %}<input name="codigo" type="hidden" value="{{lab.codigo}}"><button name="accion" value="{% if lab.publicado %}pausar{% else %}publicar{% endif %}">{{lab.codigo}} · {% if lab.publicado %}Pausar{% else %}Publicar{% endif %}</button></form>{% endfor %}</div>{% endif %}
+<details><summary>Cerrar evento y elegir acceso posterior</summary>
+<p>Se cerrarán inscripciones, sala y evaluación. Los datos de progreso se conservan. No se asigna una fecha de caducidad.</p>
+<form method="post" action="/control/operar/" class="row">{% csrf_token %}<button name="accion" value="lectura">Finalizar con material de consulta</button><button name="accion" value="cerrado">Finalizar sin acceso al material</button></form></details>
+<a href="/rectoria/aula/avance/">Ver progreso individual</a> · <a href="/rectoria/aula/resultado/">Revisar evaluación</a></section>
 <div class="rail"><section class="box"><h2>Seguimiento académico</h2>{{activos}} participantes con inicio de sesión en los últimos 15 minutos. Asistencia {{asistencia}} · Elegibles por asistencia {{elegibles}}
 <p>{% for p in paises %}{{p.pais}} · {{p.n}}　{% endfor %}</p>
 {% for k,i,c in labs %}<p>{{k}} · {{i}} iniciados · {{c}} completos</p>{% endfor %}
