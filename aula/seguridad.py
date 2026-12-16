@@ -1,7 +1,7 @@
 import base64,hashlib,secrets,time,uuid
 from datetime import timedelta
 import pyotp
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet,InvalidToken
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.models import LogEntry,CHANGE
@@ -9,6 +9,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import connection,transaction
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import redirect,render
 from django.utils.crypto import salted_hmac
@@ -50,8 +51,12 @@ def segundo(request):
             f=Factor.objects.select_for_update().filter(usuario=u).first()
             if f:
                 slot=int(time.time())//30
-                totp=pyotp.TOTP(llave().decrypt(bytes(f.secreto)).decode())
-                valido=next((x for x in [slot,slot-1,slot+1] if x>f.ultimo and secrets.compare_digest(totp.at(x*30).encode(),code.encode())),None)
+                valido=None
+                try:
+                    totp=pyotp.TOTP(llave().decrypt(bytes(f.secreto)).decode())
+                    valido=next((x for x in [slot,slot-1,slot+1] if x>f.ultimo and secrets.compare_digest(totp.at(x*30).encode(),code.encode())),None)
+                except InvalidToken:
+                    auditar(u,'Error de descifrado MFA')
                 recovery=digest(code)
                 match_reserva=next((x for x in f.reservas if secrets.compare_digest(x,recovery)),None)
                 if valido is not None or match_reserva is not None:
@@ -222,3 +227,13 @@ def limite_memoria(k,maximo,segundos):
         cache.set(clave,1,timeout=segundos+5)
         return True
     return cuenta<=maximo
+
+
+def limpiar_limites(antiguedad_segundos=3600):
+    ahora=int(time.time())
+    corte_60=(ahora-antiguedad_segundos)//60
+    corte_900=(ahora-max(antiguedad_segundos,1800))//900
+    eliminados,_=Limite.objects.filter(
+        Q(periodo__lt=corte_900)|Q(periodo__gt=10_000_000,periodo__lt=corte_60)
+    ).delete()
+    return eliminados

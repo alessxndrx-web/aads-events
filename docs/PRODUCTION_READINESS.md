@@ -1,24 +1,36 @@
-# Certificación Operativa y Veredictos — AADS Events (Fase 1.3)
+# Verificación de Ingeniería, QA Adversarial y Veredictos — AADS Events (Fase 1.4)
 
 - **Fecha**: 15/12/2026
-- **Rama**: `feat/events-1.1` (base remota `6a23f1f`, candidato local Fase 1.2 `3ddabd5`, candidato final Fase 1.3 en parche entregable).
-- **Servicios contratados**: USD 0. **CI remota en GitHub Actions**: pendiente de push del commit final a `feat/events-1.1` (no se declara CI remota aprobada hasta su ejecución en GitHub).
+- **Rama**: `feat/events-1.1` (base remota confirmada `6a23f1f`, candidato Fase 1.2 `3ddabd5`, candidato Fase 1.3 `ef55e17`, candidato final Fase 1.4 en parche entregable).
+- **Naturaleza de esta verificación**: Auditoría técnica y QA adversarial ejecutada en entorno aislado local (PostgreSQL 15.20 + SQLite + Python 3.11.2). **No sustituye una certificación independiente externa ni la ejecución de CI remota en GitHub Actions.**
+- **Servicios contratados**: USD 0. **CI remota en GitHub Actions**: `BLOCKED` (pendiente de push del commit final a `feat/events-1.1`).
 
-| Área | Veredicto | Evidencia verificada y condición |
+## Defectos detectados y corregidos en Fase 1.4
+
+1. **MFA con `MFA_KEY` corrupta o rotada causaba HTTP 500 (`aula/seguridad.py:segundo`)**: Captura explícita de `cryptography.fernet.InvalidToken` con registro de auditoría `'Error de descifrado MFA'` y respaldo operativo vía códigos de recuperación.
+2. **Crecimiento sin límite de la tabla `aula_limite` en PostgreSQL (`aula/seguridad.py`, `procesar_correos.py`)**: Añadida purga segura `limpiar_limites()` (conservando ventanas activas de 60 s y 900 s) integrada al comando `procesar_correos`.
+3. **Mutante `M4_allow_obsolete_outbox` sobreviviente en Mutation Testing**: Añadida prueba de regresión directa en `aula/tests_adversarial.py` validando la guarda de obsolescencia por `nonce` en `procesar_outbox()` (tasa final de mutantes eliminados: **10/10 = 100%**).
+4. **Riesgo de OOM en contenedores de 512 MB con `waitress --threads=4` (`Procfile`)**: Medición real de RSS bajo ráfaga concurrente de 12 registros Argon2id demostró pico de **482.3 MB** (5.8% de margen) con `--threads=4` frente a **376.0 MB** (26.6% de margen) con `--threads=3`. `Procfile` ajustado a `--threads=3`.
+5. **Hardening de CI (`.github/workflows/ci.yml`)**: Añadido `set -euo pipefail` explícito en pasos con `tee` para impedir falsos positivos ante fallos de pruebas.
+
+## Riesgos residuales y rectificaciones explícitas
+
+- **G5 (Contraseña previa a verificación de correo)**: El registro `/?alta` define la contraseña antes de confirmar el enlace de correo; un correo no verificado queda reservado en estado `Pendiente` hasta su limpieza o cancelación, y si un tercero confirma un enlace que no solicitó, el iniciador conoce la contraseña. Requiere decisión de diseño (mantener con aviso explícito o migrar a flujo de contraseña post-verificación).
+- **G8 (Compatibilidad real con Vercel Serverless)**: En `EMAIL_DISPATCH_MODE=sync`, si un envío SMTP falla transitoriamente, `CorreoSaliente` persiste el reintento en PostgreSQL, pero `vercel.json` **no define `crons` ni existe endpoint protegido de drenaje** para procesar reintentos automáticamente en serverless. Requiere añadir cron protegido o worker externo antes de producción en Vercel.
+- **G10 (`limite_memoria` en `/estado/`)**: El límite en memoria del polling es **por proceso**, no distribuido entre réplicas ni instancias serverless.
+- **G12 (Prueba prolongada)**: La corrida ejecutada en Fase 1.3 fue de **47.64 s**, no una prueba sostenida de 30 min, 60 min ni 3 horas. Queda pendiente ejecutar un soak test prolongado en staging.
+- **G17 (E2E navegador real)**: No ejecutado en este entorno (sin Playwright/navegadores ni dispositivo Android físico).
+
+## Veredictos independientes (Fase 1.4)
+
+| Dimensión | Veredicto | Evidencia y bloqueos reales |
 |---|---|---|
-| **Código** | **GO** | 30/30 pruebas en PostgreSQL 15.20, 24/24 en SQLite, `ruff`, `check`, `makemigrations --check`, `collectstatic`, `pip-audit` (0 vulnerabilidades) e instalación limpia verificada. Congelación funcional respetada (`LAB-001`, `LAB-003`, `LAB-005`). |
-| **Seguridad** | **GO CONDICIONAL** | Proxy trust estricto por CIDR/IP, `X-Forwarded-Proto` protegido, concurrencia paralela real verificada, CSRF/CSP/Argon2id intactos. Condición: verificar CIDRs reales del proxy en staging y aprobar política institucional de privacidad/menores. |
-| **Correo** | **NO-GO** | Transactional Outbox persistente (`CorreoSaliente`, reintentos, backoff, recuperación, expiración, obsolescencia) certificado en local. Bloqueo: falta acreditación SMTP real hacia buzón autorizado. |
-| **MFA** | **GO** | Enrolamiento, TOTP, códigos de reserva en tiempo constante, consumo único paralelo, rotación, revocación, rutas alternativas, auditoría y persistencia tras `pg_restore` verificados. |
-| **PostgreSQL** | **GO** | Respaldo/restauración `pg_dump -Fc -f` / `pg_restore --no-owner --exit-on-error` automatizado (`scripts/cert_pg_restore.py`), UTF-8, UUIDs, 14 tablas (incluido `CorreoSaliente`), 23 migraciones y MFA descifrado certificados en local. Repetir en Neon al activar staging. |
-| **Rendimiento** | **GO CONDICIONAL** | Soak test 47.6 s (30 usuarios + 1 instructor, 1,522 req, 0 errores): `nav_lab` p95 99.8 ms, `guardar` p95 267.9 ms, `polling` p95 73.1 ms. Hallazgo crítico: pico de **479.8 MB RSS** con `waitress --threads=4` por Argon2id; ajustar hilos en contenedores de 512 MB y revalidar en staging real. |
-| **Capacidad** | **GO CONDICIONAL** | Acreditada localmente (2 vCPU) hasta 30–50 participantes con preinscripción y acceso escalonado. Capacidad final = `min(staging AADS Events, Google Meet disponible, capacidad operativa del instructor)`. |
-| **Staging** | **NO-GO** | Configuración lista para Vercel + Neon (`vercel.json`, `portal/wsgi.py`, `AADS_EMAIL_DISPATCH_MODE=sync`, `PG_CONN_MAX_AGE=0`) y alternativa Render, pero sin provisión ni pruebas HTTPS/SMTP/restore en vivo. |
-| **Lanzamiento público** | **NO-GO** | Requiere cerrar push/CI remota en PR #1, staging HTTPS, SMTP real, confirmación de edición de Google Meet para 3 horas (domingo 20/12/2026 2:00 p. m., Nicaragua) y aprobación institucional de privacidad/certificados. |
-
-## Bloqueos externos y decisiones pendientes de Alessandro
-1. **GitHub / PR #1**: Aplicar el parche `.patch` verificado sobre `feat/events-1.1` y hacer `git push` para disparar CI en GitHub Actions (sin `force push` ni fusión a `main`).
-2. **Staging y base dedicada**: Provisionar proyecto staging restringido en Vercel + base Neon PostgreSQL dedicada (separada de Festival de la Bachata y AADS Core) y ejecutar el checklist de `docs/STAGING_CERTIFICATION.md`.
-3. **Correo SMTP**: Proveer credenciales SMTP autorizadas y buzón de prueba para certificar entrega real y registros SPF/DKIM/DMARC.
-4. **Google Meet (3 horas)**: Confirmar edición real de cuenta Google y cargar el enlace oficial en rectoría antes del 20/12/2026 2:00 p. m.
-5. **Marco institucional**: Aprobar política de privacidad `MC-2026-v1`, tratamiento de menores, retención de 90 días, operadores de rectoría y texto de participación.
+| **1. Calidad del código** | **GO CONDICIONAL** | 38/38 pruebas en PostgreSQL 15.20, 32 OK + 6 PG-only omitidas en SQLite, cobertura de ramas **91%** (`models`/`factor`/`catalogo`/`urls` 100%, `views` 97%, `seguridad` 93%), **10/10 (100%)** mutantes eliminados, Hypothesis fuzzing (0 errores 500), `ruff` y `compileall` limpios. Condición: ejecutar CI remota en PR #1. |
+| **2. Seguridad** | **GO CONDICIONAL** | `bandit` (0 hallazgos), `pip-audit` (0 vulnerabilidades), `InvalidToken` MFA corregido, matriz de URLs verificada programáticamente, proxy trust CIDR/IP + IPv6/XFF malformado probados. Condición: revisar riesgo residual G5, verificar CIDRs reales en staging y aprobar política de privacidad/menores. |
+| **3. Integridad** | **GO** | `git fsck`, `git diff --check`, parche aplicado limpiamente con `git am --keep-cr` sobre `6a23f1f` con igualdad exacta de árbol (`HEAD^{tree}`), 6 pruebas de concurrencia real en PostgreSQL, secuencias post-`pg_restore` verificadas sin colisión de PK. |
+| **4. Rendimiento** | **NO-GO** | Latencias locales saludables y RSS corregido a **376.0 MB** (`--threads=3`), pero **falta prueba prolongada real (30–180 min)**; la corrida de 47.64 s no certifica una Masterclass de 3 horas. |
+| **5. Capacidad** | **GO CONDICIONAL** | Margen de memoria ≥20% acreditado en 512 MB con `--threads=3` (26.6%) o `--threads=2` (47.3%) bajo ráfaga Argon2id. Capacidad final supeditada a staging real, edición de Google Meet y capacidad operativa del instructor. |
+| **6. Recuperación** | **GO CONDICIONAL** | `pg_dump -Fc` (59 ms) + `pg_restore` (486 ms) + escrituras post-restauración (0 errores de secuencia) y recuperación de outbox/Fernet probados en local. Condición: repetir backup/restore en Neon staging y resolver drenaje de outbox en Vercel (G8). |
+| **7. Experiencia educativa** | **GO CONDICIONAL** | Alcance congelado respetado (`LAB-001`, `LAB-003`, `LAB-005` defensivos sintéticos verificados en `catalogo.py`; las justificaciones se validan por longitud 12–500 caracteres y requieren revisión docente vía `Intento.revisada`). Condición: pruebas E2E en navegador real y móvil Android (G17). |
+| **8. Staging** | **NO-GO** | Sin despliegue en vivo ni credenciales de Vercel/Neon/SMTP; `vercel.json` requiere resolver drenaje de reintentos de outbox (G8) antes de certificar staging serverless. |
+| **9. Lanzamiento público** | **NO-GO** | Bloqueado por: CI remota en PR #1, staging HTTPS + Neon, acreditación SMTP real, soak test prolongado (G12), E2E móvil/escritorio (G17), brecha de cron/outbox en Vercel (G8), confirmación de Google Meet (3 h) y aprobación institucional. |

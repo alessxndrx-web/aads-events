@@ -1,6 +1,6 @@
 import time
 from django.core.management.base import BaseCommand
-from aula.seguridad import procesar_outbox
+from aula.seguridad import limpiar_limites,procesar_outbox
 
 class Command(BaseCommand):
     help='Procesa trabajos pendientes del outbox de correo saliente en PostgreSQL.'
@@ -13,6 +13,7 @@ class Command(BaseCommand):
     def handle(self,limite,bucle,intervalo,**kwargs):
         while True:
             res=procesar_outbox(limite_lote=limite)
+            limpiar_limites()
             self.stdout.write(f"Outbox procesado: {res}")
             if not bucle:
                 break
