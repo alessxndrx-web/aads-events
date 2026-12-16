@@ -3,7 +3,7 @@
 Incluye: nombres Unicode/tildes, UUIDs, relaciones, inscripciones, avances, intentos,
 resultados, certificados, MFA (descifrado Fernet + TOTP) y trabajos pendientes de CorreoSaliente.
 """
-import json
+import json,hashlib,secrets
 import os
 import subprocess
 import sys
@@ -18,6 +18,10 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'portal.settings')
 
 import django
 django.setup()
+from django.conf import settings
+if (settings.LIVE or os.getenv('AADS_EPHEMERAL_BENCH')!='yes' or
+        os.getenv('PGHOST')!='127.0.0.1' or not os.getenv('PGDATABASE','').startswith('aads_qa_')):
+    raise RuntimeError('Se requiere PostgreSQL local de ensayo aads_qa_*')
 
 import pyotp
 from django.contrib.admin.models import LogEntry
@@ -51,7 +55,7 @@ def _table_counts():
 
 
 def populate(snapshot_path):
-    admin = User.objects.create_superuser('rector_cert', 'rector@example.invalid', 'ClaveRectorCert2026!')
+    admin = User.objects.create_superuser('rector_cert', 'rector@example.invalid', secrets.token_urlsafe(32))
     seed, _ = configurar(admin)
 
     samples = [
@@ -64,7 +68,7 @@ def populate(snapshot_path):
     labs = list(Laboratorio.objects.order_by('codigo'))
     created = []
     for idx, (nombre, correo, pais, exp, estado, asist) in enumerate(samples):
-        u = User.objects.create_user(correo, correo, f'ClaveParticipante{idx}!2026')
+        u = User.objects.create_user(correo, correo, None)
         ins = Inscripcion.objects.create(
             usuario=u, nombre=nombre, correo=correo, pais=pais,
             experiencia=exp, estado=estado, franja='adulto', asistencia=asist,
@@ -116,7 +120,7 @@ def populate(snapshot_path):
         ],
         'intentos_razones': list(Intento.objects.order_by('pk').values_list('razon', flat=True)),
         'factor_version': str(Factor.objects.get(usuario=admin).version),
-        'factor_seed': seed,
+        'factor_digest': hashlib.sha256(seed.encode()).hexdigest(),
     }
     with connection.cursor() as cur:
         cur.execute('SHOW server_encoding;')
@@ -157,8 +161,8 @@ def verify(snapshot_path, report_json_path=None):
     f_obj = Factor.objects.select_related('usuario').get(usuario__username='rector_cert')
     assert str(f_obj.version) == src['factor_version']
     decrypted_seed = llave().decrypt(bytes(f_obj.secreto)).decode()
-    assert decrypted_seed == src['factor_seed'], 'MFA Fernet seed mismatch'
-    assert pyotp.TOTP(src['factor_seed']).verify(pyotp.TOTP(decrypted_seed).now()), 'TOTP verification failed'
+    assert hashlib.sha256(decrypted_seed.encode()).hexdigest() == src['factor_digest'], 'MFA Fernet seed mismatch'
+    assert pyotp.TOTP(decrypted_seed).verify(pyotp.TOTP(decrypted_seed).now()), 'TOTP verification failed'
 
     with connection.cursor() as cur:
         cur.execute('SHOW server_encoding;')

@@ -32,6 +32,10 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'portal.settings')
 
 import django
 django.setup()
+from django.conf import settings
+if (settings.LIVE or os.getenv('AADS_EPHEMERAL_BENCH')!='yes' or
+        os.getenv('PGHOST')!='127.0.0.1' or not os.getenv('PGDATABASE','').startswith('aads_qa_')):
+    raise RuntimeError('Solo PostgreSQL local descartable aads_qa_* con AADS_EPHEMERAL_BENCH=yes')
 
 import pyotp
 from django.contrib.auth.models import User
@@ -102,8 +106,8 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
         except Exception:
             time.sleep(0.2)
     if not ready:
-        err = proc.stderr.read().decode(errors='ignore')
         proc.terminate()
+        err=proc.communicate(timeout=5)[1].decode(errors='ignore')
         raise RuntimeError(f'Waitress no inició: {err}')
 
     p_srv = psutil.Process(proc.pid)
@@ -139,7 +143,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
 
         # Login escalonado al inicio
         time.sleep((idx % 10) * 0.15)
-        st, html, dt = http_call(op, ip, 'GET', '/')
+        st, html, dt = http_call(op, ip, 'GET', '/?acceso')
         m = CSRF_RE.search(html)
         csrf = m.group(1) if m else ''
         st, _, dt = http_call(op, ip, 'POST', '/', {'csrfmiddlewaretoken': csrf, 'username': em, 'password': p})
@@ -184,7 +188,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
             # Simular recuperación de sesión (re-login de un subconjunto)
             if cycle == 3 and idx % 6 == 0:
                 op = make_opener()
-                _, html_r, _ = http_call(op, ip, 'GET', '/')
+                _, html_r, _ = http_call(op, ip, 'GET', '/?acceso')
                 mr = CSRF_RE.search(html_r)
                 if mr:
                     st_r, _, dt_r = http_call(op, ip, 'POST', '/', {
