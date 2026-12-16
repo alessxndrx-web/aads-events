@@ -1,0 +1,73 @@
+[
+  {
+    "id": "2505992884",
+    "summary": [
+      {
+        "vercel_function_invocation_count_sum": 146,
+        "deployment_id": "dpl_B2ewcXt1fHrTnFjSvoF21p2vsVwP"
+      }
+    ],
+    "start": "2026-12-16T21:07:00.000Z",
+    "end": "2026-12-16T21:12:00.000Z"
+  },
+  {
+    "id": "1696895863",
+    "summary": [
+      {
+        "vercel_function_invocation_function_cpu_time_ms_sum": 4510
+      }
+    ],
+    "start": "2026-12-16T21:07:00.000Z",
+    "end": "2026-12-16T21:12:00.000Z"
+  },
+  {
+    "id": "1912947422",
+    "summary": [
+      {
+        "vercel_function_invocation_function_duration_gbhr_sum": 0.006077440000000001
+      }
+    ],
+    "start": "2026-12-16T21:07:00.000Z",
+    "end": "2026-12-16T21:12:00.000Z"
+  },
+  {
+    "id": "2327773854",
+    "summary": [
+      {
+        "vercel_function_invocation_peak_memory_mb_max": 324
+      }
+    ],
+    "start": "2026-12-16T21:07:00.000Z",
+    "end": "2026-12-16T21:12:00.000Z"
+  },
+  {
+    "id": "4108886327",
+    "summary": [
+      {
+        "vercel_function_invocation_response_time_ms_p50": 54
+      }
+    ],
+    "start": "2026-12-16T21:07:00.000Z",
+    "end": "2026-12-16T21:12:00.000Z"
+  },
+  {
+    "id": "294592115",
+    "summary": [
+      {
+        "vercel_function_invocation_response_time_ms_p95": 311
+      }
+    ],
+    "start": "2026-12-16T21:07:00.000Z",
+    "end": "2026-12-16T21:12:00.000Z"
+  },
+  {
+    "id": "3062920094",
+    "summary": [
+      {
+        "vercel_function_invocation_response_time_ms_p99": 398
+      }
+    ],
+    "start": "2026-12-16T21:07:00.000Z",
+    "end": "2026-12-16T21:12:00.000Z"
+  }
+]
