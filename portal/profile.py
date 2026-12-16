@@ -24,9 +24,12 @@ def validate(env):
             and 'staging' not in host, 'dominio')
     require(env.get('AADS_PRODUCTION_AUTH')=='release@'+host, 'autorización')
     require(not any(env.get(k) for k in ('AADS_TEST_MAILBOX','AADS_EPHEMERAL_BENCH','AADS_TRUSTED_PROXIES','AADS_EMAIL_DISPATCH_MODE')), 'ensayo o proxy')
-    require(env.get('PGDATABASE')=='aads_events_prod' and env.get('PGUSER')=='aads_runtime'
+    maintenance=env.get('DJANGO_SETTINGS_MODULE')=='portal.maintenance'
+    require(not maintenance or 'VERCEL' not in env, 'mantenimiento')
+    require(env.get('PGDATABASE')=='aads_events_prod' and env.get('PGUSER')==('aads_owner' if maintenance else 'aads_runtime')
             and env.get('PGPORT','5432')=='5432' and
-            re.fullmatch(r'ep-[a-z0-9-]+-pooler\.[a-z0-9.-]+\.neon\.tech',env.get('PGHOST',''))
+            re.fullmatch(r'ep-[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech',env.get('PGHOST',''))
+            and env['PGHOST'].split('.')[0].endswith('-pooler') != maintenance
             and not env['PGHOST'].startswith('ep-nameless-dream-aq3d5mlq-'), 'PostgreSQL')
     keys=['AADS_SECRET','MFA_KEY','AADS_WORKER_SECRET','CRON_SECRET','AADS_DB_SEAL','PGPASSWORD']
     mail=env.get('AADS_MAIL')

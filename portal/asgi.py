@@ -14,3 +14,8 @@ from django.core.asgi import get_asgi_application
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'portal.settings')
 
 application = get_asgi_application()
+
+from django.conf import settings
+if settings.PRODUCTION:
+    from portal.isolation import check_runtime
+    check_runtime()
