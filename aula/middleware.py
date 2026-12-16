@@ -84,13 +84,15 @@ class Control:
     def __call__(self,r):
         from .seguridad import limite,limite_memoria,Factor
         from django.shortcuts import redirect
+        if settings.MAIL_CLOSED and (r.path.startswith(('/recuperar/','/verificar/','/reenviar/','/clave/')) or
+                                     (r.path=='/' and 'alta' in r.GET)):
+            return HttpResponse('Admisión y correo temporalmente cerrados.',status=503)
         staff=r.user.is_authenticated and r.user.is_staff
         if staff and r.path in ('/estado/','/evaluar/'):
             return HttpResponse(status=403)
         if r.path=='/estado/':
             ip=_cliente_ip(r)
             cuenta=str(r.user.pk) if r.user.is_authenticated else ip
-            from django.conf import settings
             if settings.LIVE:
                 from .seguridad import cupo_estado
                 allowed=cupo_estado(cuenta)

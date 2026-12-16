@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.utils.timezone import now
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth import login, logout
@@ -34,6 +35,8 @@ class Alta(forms.ModelForm):
     def clean_correo(self):
         value=self.cleaned_data['correo'].lower()
         from django.conf import settings
+        if settings.PRODUCTION and value.endswith(('.invalid','.test','.localhost')):
+            raise forms.ValidationError('Usá un correo real.')
         if settings.STAGING and not value.endswith('@example.invalid') and value!=settings.TEST_MAILBOX:
             raise forms.ValidationError('Solo direcciones sintéticas @example.invalid en esta vista previa.')
         if len(value)>150 or User.objects.filter(username__iexact=value).exists():
@@ -41,7 +44,7 @@ class Alta(forms.ModelForm):
         return value
     @transaction.atomic
     def registrar(self):
-        if not Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first():
+        if settings.MAIL_CLOSED or not Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first():
             raise IntegrityError("Registro cerrado")
         obj=self.save(commit=False)
         obj.usuario=User(username=obj.correo,email=obj.correo)
@@ -57,6 +60,8 @@ class Acceso(AuthenticationForm):
     def clean_username(self): return self.cleaned_data['username'].lower()
 
 def disponibilidad(e):
+    if settings.MAIL_CLOSED:
+        e.abierto=False
     if not e.meet:
         e.sala=False
     if e.fase!='activo':
