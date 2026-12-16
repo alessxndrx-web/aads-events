@@ -13,14 +13,18 @@ jobs:
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17.6
-        env:
-          POSTGRES_PASSWORD: ci-ephemeral
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
+      - name: PostgreSQL del runner en un clúster efímero
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_bin=$(pg_config --bindir)
+          "$pg_bin/postgres" --version
+          secret=$(openssl rand -hex 24)
+          echo "::add-mask::$secret"
+          printf 'PGPASSWORD=%s\n' "$secret" >> "$GITHUB_ENV"
+          "$pg_bin/initdb" -D "$RUNNER_TEMP/events-db" -U postgres -E UTF8 --locale=C --auth=scram-sha-256 --pwfile=<(echo "$secret")
+          "$pg_bin/pg_ctl" -D "$RUNNER_TEMP/events-db" -l "$RUNNER_TEMP/events-db.log" -o "-h 127.0.0.1 -p 55432 -k $RUNNER_TEMP" -w start
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -47,7 +51,7 @@ jobs:
           PGDATABASE: postgres
           PGHOST: 127.0.0.1
           PGUSER: postgres
-          PGPASSWORD: ci-ephemeral
+          PGPORT: 55432
         run: |
           python manage.py migrate --noinput
           set -euo pipefail
