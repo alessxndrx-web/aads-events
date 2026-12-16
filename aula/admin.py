@@ -59,8 +59,11 @@ class Inscripciones(Fijo):
     list_display=('nombre','pais','estado','asistencia','fecha')
     search_fields=('nombre','correo','codigo')
     list_filter=('estado','pais','asistencia')
-    readonly_fields=('usuario','nombre','correo','pais','experiencia','publicidad','condiciones','codigo','fecha')
+    readonly_fields=('usuario','nombre','correo','pais','experiencia','publicidad','condiciones','codigo','fecha','verificado','envio','franja')
     actions=[exportar,emitir]
+    def get_readonly_fields(self,request,obj=None):
+        fields=super().get_readonly_fields(request,obj)
+        return fields+('estado',) if obj and not obj.verificado else fields
     def save_model(self,request,obj,form,change):
         super().save_model(request,obj,form,change)
         if obj.estado!='Confirmada':

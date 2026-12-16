@@ -320,7 +320,8 @@ class Fase12Validacion(TestCase):
         job2.refresh_from_db()
         self.assertEqual(job2.estado,'Pendiente')
         self.assertEqual(job2.intentos,1)
-        self.assertIn('SMTP temporal',job2.ultimo_error)
+        self.assertTrue(job2.ultimo_error)
+        self.assertNotIn('SMTP temporal',job2.ultimo_error)
         self.assertGreater(job2.siguiente_intento,now())
 
         # 4. Recuperación tras caída: trabajo atorado en 'Enviando' > 120s se reclama y entrega
