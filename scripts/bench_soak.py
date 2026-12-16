@@ -70,7 +70,8 @@ def pg_stats():
 
 def run_soak(duration_s=45, n_users=30, out_json=None):
     Limite.objects.all().delete()
-    pw = 'ClaveSoakMasterclass2026!'
+    Evento.objects.update(evaluacion=True)
+    pw = secrets.token_urlsafe(24)
     users = []
     for i in range(n_users):
         em = f'soak_{i}_{secrets.token_hex(3)}@example.invalid'
@@ -95,7 +96,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
     base = f'http://127.0.0.1:{port}'
     proc = subprocess.Popen(
         [py, '-m', 'waitress', f'--listen=127.0.0.1:{port}', '--threads=4', 'portal.wsgi:application'],
-        env=env, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        env=env, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=None,
     )
     ready = False
     for _ in range(40):
@@ -107,7 +108,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
             time.sleep(0.2)
     if not ready:
         proc.terminate()
-        err=proc.communicate(timeout=5)[1].decode(errors='ignore')
+        err=proc.wait(timeout=5)
         raise RuntimeError(f'Waitress no inició: {err}')
 
     p_srv = psutil.Process(proc.pid)
@@ -173,17 +174,24 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
             # Puede devolver 302 si el instructor pausó momentáneamente el lab
             samples.append(('nav_lab', dt, st in (200, 302), st))
 
-            if st == 200 and step_by_lab[lab] == 0:
+            from aula.catalogo import CASOS
+            case=CASOS[lab]
+            step=step_by_lab[lab]
+            if st == 200 and step<len(case['preguntas']):
                 m = CSRF_RE.search(html)
                 if m:
                     st2, _, dt2 = http_call(op, ip, 'POST', f'/?lab={lab}', {
                         'csrfmiddlewaretoken': m.group(1),
-                        'paso': '0', 'opcion': '1', 'fuente': '1',
+                        'paso': str(step), 'opcion': str(case['preguntas'][step][2]), 'fuente': str(case['fuentes'][step][0]),
                         'razon': f'Justificación soak ciclo {cycle} usuario {idx}',
                     })
                     samples.append(('guardar', dt2, st2 in (302, 409), st2))
                     if st2 == 302:
-                        step_by_lab[lab] = 1
+                        step_by_lab[lab] += 1
+                        if all(step_by_lab[k]==len(CASOS[k]['preguntas']) for k in labs):
+                            status,_,elapsed=http_call(op,ip,'POST','/evaluar/',{
+                                'csrfmiddlewaretoken':m.group(1),'a':'1','b':'0','c':'1'})
+                            samples.append(('evaluacion',elapsed,status==302,status))
 
             # Simular recuperación de sesión (re-login de un subconjunto)
             if cycle == 3 and idx % 6 == 0:
@@ -292,6 +300,8 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
         'outbox_pending_end': CorreoSaliente.objects.filter(estado='Pendiente').count(),
         'ops': ops,
     }
+    from aula.models import Resultado
+    report['evaluaciones_guardadas']=Resultado.objects.filter(alumno__username__in=[u[1] for u in users]).count()
     if out_json:
         Path(out_json).write_text(json.dumps(report, indent=2), encoding='utf-8')
     print(json.dumps(report, indent=2))
