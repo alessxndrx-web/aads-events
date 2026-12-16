@@ -7,7 +7,7 @@
 {% if alta %}<p>Solo mayores de 18 años. Creá tu contraseña desde el enlace que recibirás por correo.</p>{% endif %}
 {% if alta %}<details><summary>Condiciones y privacidad · MC-2026-v1</summary>Actividad educativa con datos simulados. Usamos tu nombre, correo, país y respuestas para gestionar la clase, el progreso y la participación. No incluyas datos privados en tus respuestas. Solicitá correcciones a rectoría. La publicidad es opcional.</details>{% else %}<a href="/recuperar/">Olvidé mi contraseña</a>{% endif %}<form method="post">{% csrf_token %}{{form.as_p}}<button>{% if alta %}Crear cuenta e inscribirme{% else %}Entrar{% endif %}</button></form><p>{% if alta %}<a href="/?acceso">Ya tengo cuenta</a>{% elif evento.abierto %}<a href="/?alta">Inscribirme gratis →</a>{% else %}Inscripciones cerradas{% endif %}</p><details><summary>Reenviar verificación</summary><form action="/reenviar/" method="post">{% csrf_token %}<label>Correo de inscripción<input type="email" name="correo" required></label><button>Reenviar enlace</button></form></details></article></section>
 {% else %}{% include 'portal.html' %}{% endif %}
-{% else %}<div class="wrap">{{estado|json_script:"estado"}}<p id="aviso" role="status">{{evento.aviso}}</p><p id="instrucciones">{{evento.instrucciones}}</p><p id="cambio" role="status"></p>
+{% else %}<div class="wrap">{{estado|json_script:"estado"}}<p class="notice" id="aviso" role="status">{{evento.aviso}}</p><p id="instrucciones">{{evento.instrucciones}}</p><p id="cambio" role="status"></p>
 {% if actual %}{% include 'room.html' %}
 {% elif 'certificado' in request.GET %}{% include 'diploma.html' %}
 {% elif 'evaluacion' in request.GET %}{% include 'exam.html' %}

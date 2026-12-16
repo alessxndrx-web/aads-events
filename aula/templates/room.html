@@ -1,7 +1,7 @@
 <div class="row"><a href="/?ruta">← Recorrido</a><small>{{actual.lab.codigo}} · {{actual.c.categoria}}</small>
 <button data-mode="read">Lectura</button><button data-mode="both" aria-pressed="true">50 / 50</button><button data-mode="evidence">Evidencias</button></div>
 <h1>{{actual.c.titulo}}</h1>
-<div class="grid" id="room"><article class="box"><small>Simulación · {{actual.c.minutos}} min · Paso {{actual.paso}}/{{actual.total}} resuelto</small>
+<div class="grid" id="room"><article class="box"><small>Simulación · {{actual.c.minutos}} min · Decisiones resueltas · {{actual.paso}}/{{actual.total}}</small>
 <p>{{actual.c.objetivo}}</p>
 {% if actual.lab.codigo == 'LAB-001' %}<h3>Leé la secuencia</h3>Una respuesta 503 indica que el servicio no estaba disponible. Calculá la tasa de error sobre las solicitudes del mismo intervalo. Después, distinguí lo que ocurrió de su posible causa.
 {% elif actual.lab.codigo == 'LAB-003' %}<h3>Evaluá el impacto</h3>Compará exposición, impacto y posibilidad de recuperación. Una corrección requiere evidencia del cambio y una comprobación del servicio.

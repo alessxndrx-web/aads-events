@@ -1,7 +1,8 @@
 from django.contrib import admin
 from django.urls import path
+from django.views.generic import RedirectView
 from aula.views import inicio, salir, guia
-urlpatterns=[path('rectoria/',admin.site.urls),path('',inicio),path('salir/',salir),path('guia/',guia)]
+urlpatterns=[path('favicon.ico',RedirectView.as_view(url='/static/mark.svg')),path('rectoria/',admin.site.urls),path('',inicio),path('salir/',salir),path('guia/',guia)]
 
 from django.contrib.auth import views as auth
 from aula.views import examen,vivo,verificar

@@ -227,7 +227,9 @@ class Fase12Validacion(TestCase):
         r=self.client.post('/verificar/',dict(token='token-invalido-repetido'),REMOTE_ADDR='198.51.100.60')
         self.assertEqual(r.status_code,429)
 
-    def test_polling_sin_escrituras_bd_y_con_limite_memoria(self):
+    @patch('aula.seguridad.time')
+    def test_polling_sin_escrituras_bd_y_con_limite_memoria(self, clock):
+        clock.time.return_value=1800000010
         u=User.objects.create_user('poll@example.invalid','poll@example.invalid',secrets.token_urlsafe(16))
         Inscripcion.objects.create(usuario=u,correo=u.email,nombre='Poll User')
         self.client.force_login(u)
@@ -236,6 +238,8 @@ class Fase12Validacion(TestCase):
             self.assertEqual(self.client.get('/estado/').status_code,200)
         self.assertEqual(Limite.objects.count(),0)
         self.assertEqual(self.client.get('/estado/').status_code,429)
+        clock.time.return_value+=60
+        self.assertEqual(self.client.get('/estado/').status_code,200)
 
     @override_settings(TRUSTED_PROXY_NETS=(),TRUSTED_PROXY_HOPS=1)
     def test_proxy_no_confiable_ignora_xff_y_protege_rate_limit(self):
