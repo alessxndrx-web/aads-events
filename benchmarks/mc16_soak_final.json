@@ -1,0 +1,83 @@
+{
+  "duration_s": 110.9,
+  "users": 15,
+  "instructor": 1,
+  "total_requests": 730,
+  "rps": 6.58,
+  "errors_total": 0,
+  "transport_errors": 0,
+  "err_429": 0,
+  "err_5xx": 0,
+  "peak_rss_mb": 475.8,
+  "cpu_s": 9.48,
+  "cpu_pct": 8.5,
+  "pg_conns_max": 7,
+  "pg_active_max": 2,
+  "outbox_pending_end": 0,
+  "ops": {
+    "admin_control": {
+      "n": 35,
+      "err": 0,
+      "p50": 34.3,
+      "p95": 56.0,
+      "p99": 125.0
+    },
+    "admin_login": {
+      "n": 1,
+      "err": 0,
+      "p50": 445.3,
+      "p95": 445.3,
+      "p99": 445.3
+    },
+    "admin_mfa": {
+      "n": 1,
+      "err": 0,
+      "p50": 73.5,
+      "p95": 73.5,
+      "p99": 73.5
+    },
+    "evaluacion": {
+      "n": 15,
+      "err": 0,
+      "p50": 24.9,
+      "p95": 75.2,
+      "p99": 75.2
+    },
+    "guardar": {
+      "n": 225,
+      "err": 0,
+      "p50": 29.8,
+      "p95": 85.6,
+      "p99": 155.6
+    },
+    "login": {
+      "n": 15,
+      "err": 0,
+      "p50": 485.6,
+      "p95": 986.0,
+      "p99": 986.0
+    },
+    "nav_lab": {
+      "n": 345,
+      "err": 0,
+      "p50": 18.4,
+      "p95": 50.5,
+      "p99": 153.1
+    },
+    "polling": {
+      "n": 90,
+      "err": 0,
+      "p50": 15.3,
+      "p95": 78.5,
+      "p99": 282.6
+    },
+    "recuperacion_sesion": {
+      "n": 3,
+      "err": 0,
+      "p50": 125.9,
+      "p95": 130.2,
+      "p99": 130.2
+    }
+  },
+  "evaluaciones_guardadas": 15
+}

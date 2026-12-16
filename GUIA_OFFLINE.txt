@@ -1,0 +1,67 @@
+AADS · 20 diciembre 2026 · 14–17 h Managua
+Anotá decisión, fuente y motivo. Conservá el trabajo sin datos privados.
+LAB-001 · SOC Investigation Workspace
+Ordená los hechos y distinguí observaciones de hipótesis.
+SOC coordina el análisis de incidentes. Una alerta es una señal para investigar. Un lote es un conjunto de observaciones del mismo intervalo.
+Ficha 1. 09:01 · Aula 7 informa que su pantalla quedó en blanco.
+Ficha 2. 09:02 · Monitor web registra 12 respuestas 503 de 20 solicitudes.
+Ficha 3. 09:04 · Operaciones confirma mantenimiento de la aplicación desde las 09:00.
+Ficha 4. 09:06 · El monitor registra 20 respuestas 200 de 20 solicitudes.
+Ficha 5. 09:07 · Regla de alerta del SOC. Se activa si al menos la mitad del lote devuelve 503.
+Ficha 6. 09:08 · Soporte confirma acceso desde Aula 7. No se consultó a las otras aulas.
+¿Qué proporción de solicitudes falló a las 09:02?
+12 % / 60 % / 40 %
+¿Qué anotás en el informe?
+Ataque confirmado / Interrupción coincidente con mantenimiento, causa por confirmar / Pérdida de datos
+Al aplicar retrospectivamente la regla de las 09:07 a los dos lotes, ¿cuál dispara la alerta? Citá la regla.
+Solo 09:02 / Ambos / Ninguno
+¿Qué conclusión permite el reporte de soporte de las 09:08?
+Se recuperó toda la institución / Se comprobó el acceso en Aula 7 / Se confirmó la causa del incidente
+Para profundizar · Compará los dos lotes y calculá el cambio en puntos porcentuales. ¿Podés precisar el instante exacto de recuperación?
+
+LAB-003 · Vulnerability Assessment Studio
+Planificá la corrección de avisos ya evaluados por el proveedor.
+CVE identifica una vulnerabilidad divulgada. CWE clasifica un tipo de debilidad. CVSS describe severidad. La prioridad combina exposición, impacto y capacidad de recuperación.
+Ficha 1. Aviso A · Alta · Servicio de matrículas en uso. Corrección aprobada y copia verificada.
+Ficha 2. Aviso B · Media · Equipo retirado y desconectado. Revisión programada.
+Ficha 3. Política del ejercicio · Priorizar impacto actual y exigir validación posterior.
+Ficha 4. Inventario A · Portal de matrícula · En uso · Aviso del proveedor con CVSS v3.1 base 8,1 (alta).
+Ficha 5. Inventario B · Equipo retirado · Sin conexión · CVSS v3.1 base 6,5 (media).
+Ficha 6. Ficha A · Debilidad de validación de entradas, CWE-20. El boletín ficticio no proporciona identificador CVE.
+Ficha 7. Acta A · Cambio instalado. Falta registrar versión final y resultado de la prueba de matrícula.
+¿Qué trabajo va primero?
+Aplicar A en la ventana autorizada / Atender B y aplazar A / Cerrar ambos avisos
+¿Qué permite cerrar A?
+Descargar el paquete / Avisar al equipo / Registrar versión corregida y prueba funcional satisfactoria
+Según la ficha de debilidad de A, ¿qué identificador se puede consignar?
+Un CVE inventado / CWE-20 como clase de debilidad / 8,1 como número CVE
+¿Qué indica el 8,1 en el inventario A?
+81 % de probabilidad de incidente / Pérdida de 8,1 horas / Severidad técnica alta según la escala indicada
+¿Qué estado debe recibir A según el acta más reciente?
+Instalado, pendiente de validación / Cerrado / Sin corrección instalada
+Para profundizar · Si B vuelve a prestar un servicio crítico, ¿qué revisarías antes de mantener la prioridad?
+
+LAB-005 · AI Security Investigation
+Contrastá un resumen generado con las fuentes disponibles.
+Una hipótesis necesita verificación. Una contradicción requiere evidencia incompatible. La ausencia de datos obliga a declarar incertidumbre.
+Ficha 1. Fuente 1 · Soporte recibió tres reportes de lentitud.
+Ficha 2. Fuente 2 · El servicio se recuperó a las 10:15. No hay datos sobre la causa.
+Ficha 3. Resumen de IA simulado · “Tres cuentas sufrieron robo de datos. El incidente terminó a las 10:15”.
+Ficha 4. Revisión · «La causa pudo ser mantenimiento» es una hipótesis sin confirmación.
+Ficha 5. Segunda respuesta de IA · «La lentitud continuó hasta las 11:00». No adjunta fuente.
+Ficha 6. Bitácora humana · Entre 10:15 y 11:00 se registró servicio normal en todas las muestras de un minuto.
+¿Qué afirmación carece de evidencia?
+Hubo tres reportes / Ocurrió robo de datos / El servicio se recuperó
+¿Qué resumen aprobás?
+Tres reportes de lentitud. Servicio recuperado a las 10:15. Causa pendiente. / Tres víctimas confirmadas / Sin incidentes
+¿Cómo tratás la hipótesis de mantenimiento?
+Como causa verificada / Como posibilidad sin confirmar / Como imposibilidad
+¿Qué significa «terminó» en el resumen?
+Es ambiguo / Investigación cerrada / Datos restaurados
+¿Qué dato contradice directamente la segunda respuesta de IA sobre lentitud continua?
+La hipótesis de mantenimiento / Las muestras normales entre 10:15 y 11:00 / La cantidad de reportes
+Informe final. Citá la fuente que establece la hora de recuperación y el límite causal. Incluí en tu justificación qué debe revisar una persona.
+Mantenimiento confirmado y datos robados / Servicio recuperado a las 10:15, causa sin verificar. Solicitar bitácora de cambios. / Cerrar sin revisión
+Para profundizar · Reescribí el informe en tres líneas. Incluí hechos, incertidumbre y responsable de la siguiente comprobación.
+
+Si falla el aula, usá la invitación privada. Reportá tu código al docente por canal privado. Al volver, verificá el progreso, completá las respuestas y solicitá evaluación posterior. Certificación sujeta a revisión.

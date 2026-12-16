@@ -1,0 +1,194 @@
+from django import forms
+from django.utils.timezone import now
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth import login, logout
+from django.contrib import messages
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views.decorators.http import require_POST
+
+from django.db import IntegrityError
+from django.db.models import F
+from django.http import HttpResponse
+from .models import Evento,Laboratorio,Avance
+from .catalogo import CASOS
+
+from django.db import transaction
+from django.contrib.auth.models import User
+from .models import Inscripcion,Intento,Resultado,Certificado
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+
+class Alta(forms.ModelForm):
+    franja=forms.ChoiceField(label='Edad',choices=[('','Seleccioná'),('adulto','18 años o más'),('menor','13 a 17 años')])
+    def clean_franja(self):
+        if self.cleaned_data['franja']!='adulto':
+            raise forms.ValidationError('La inscripción de menores queda pendiente de autorización institucional.')
+        return 'adulto'
+
+    edad=forms.BooleanField(label='Confirmo que tengo al menos 18 años.')
+    acepto=forms.BooleanField(label='Acepto las condiciones de participación y privacidad MC-2026-v1.')
+    class Meta:
+        model=Inscripcion
+        fields=['nombre','correo','pais','experiencia','franja','publicidad']
+        labels={'nombre':'Nombre completo','publicidad':'Quiero recibir información de futuros cursos (opcional)'}
+    def clean_correo(self):
+        value=self.cleaned_data['correo'].lower()
+        from django.conf import settings
+        if settings.STAGING and not value.endswith('@example.invalid') and value!=settings.TEST_MAILBOX:
+            raise forms.ValidationError('Solo direcciones sintéticas @example.invalid en esta vista previa.')
+        if len(value)>150 or User.objects.filter(username__iexact=value).exists():
+            raise forms.ValidationError('Revisá el correo o recuperá el acceso.')
+        return value
+    @transaction.atomic
+    def registrar(self):
+        if not Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first():
+            raise IntegrityError("Registro cerrado")
+        obj=self.save(commit=False)
+        obj.usuario=User(username=obj.correo,email=obj.correo)
+        obj.usuario.set_unusable_password()
+        obj.estado='Pendiente'
+        with transaction.atomic():
+            obj.usuario.save()
+            obj.save()
+        return obj.usuario
+
+class Acceso(AuthenticationForm):
+    username=forms.EmailField(label='Correo electrónico')
+    def clean_username(self): return self.cleaned_data['username'].lower()
+
+def disponibilidad(e):
+    if not e.meet:
+        e.sala=False
+    if e.fase!='activo':
+        e.sala=e.evaluacion=False
+    if e.fase in ('lectura','cerrado'):
+        e.abierto=False
+    return e
+
+
+def estado(evento=None,labs=None):
+    e=evento or Evento.objects.get(pk=1)
+    codigos=[lab.codigo for lab in labs] if labs is not None else list(Laboratorio.objects.filter(publicado=True).order_by('codigo').values_list('codigo',flat=True))
+    disponibilidad(e)
+    if e.fase not in ('activo','lectura'):
+        codigos=[]
+    return dict(fase=e.fase,sala=e.sala,aviso=e.aviso,instrucciones=e.instrucciones,meet=e.meet if e.sala else '',evaluacion=e.evaluacion,labs=codigos)
+
+@login_required(login_url='/')
+def vivo(request):
+    return JsonResponse(estado())
+
+@login_required(login_url='/?acceso')
+def guia(request):
+    if request.user.is_staff:
+        from .models import Factor
+        if not request.user.is_superuser or not Factor.objects.filter(usuario=request.user,version=request.session.get('factor')).exists():
+            return HttpResponse(status=403)
+    elif not Evento.objects.filter(pk=1,fase__in=['activo','lectura']).exists():
+        return HttpResponse(status=403)
+    disponibles=set(Laboratorio.objects.filter(publicado=True).values_list('codigo',flat=True))
+    texto='AADS · Simulación sin conexión. Anotá código, decisión y evidencia.\n'
+    for k,c in CASOS.items():
+        if k not in disponibles:continue
+        texto+='\n'+k+' · '+c['titulo']+'\n'+c['objetivo']+'\n'+c['glosario']+'\n'+'\n'.join(c['datos'])+'\n'
+        for q,ops,*_ in c['preguntas']:
+            texto+=q+'\n'+' / '.join(ops)+'\n'
+    return HttpResponse(texto,content_type='text/plain; charset=utf-8',headers={'Content-Disposition':'attachment; filename=AADS.txt'})
+
+@require_POST
+def salir(request):
+    logout(request)
+    return redirect('/')
+
+def inicio(request):
+    evento=disponibilidad(Evento.objects.get(pk=1))
+    if not request.user.is_authenticated:
+        alta='alta' in request.GET and evento.abierto
+        form=Alta(request.POST or None) if alta else Acceso(request,request.POST or None)
+        if form.is_valid():
+            try: usuario=form.registrar() if alta else form.get_user()
+            except IntegrityError: form.add_error('correo','Revisá tu correo o recuperá el acceso.')
+            else:
+                if alta:
+                    from .seguridad import enviar
+                    enviar(request,usuario.inscripcion)
+                    messages.info(request,'Inscripción recibida. Revisá el correo para confirmar o solicitá un reenvío.')
+                    return redirect('/')
+                if usuario.is_staff or not Inscripcion.objects.filter(usuario=usuario,estado='Confirmada').exists():
+                    return HttpResponse('Usá una cuenta de participante activa.',status=403)
+                login(request,usuario)
+
+                return redirect('/')
+        return render(request,'index.html',dict(form=form,evento=evento,alta=alta))
+    if request.user.is_staff: return redirect('/rectoria/')
+    registro=getattr(request,'_inscripcion',None) or get_object_or_404(Inscripcion,usuario=request.user,estado='Confirmada')
+    labs=list(Laboratorio.objects.order_by('codigo'))
+    labs_publicados=[lab for lab in labs if lab.publicado and evento.fase in ('activo','lectura')]
+    requeridos=[(lab,CASOS[lab.codigo]) for lab in labs if lab.codigo in CASOS]
+    avances={(a.laboratorio_id,a.version):a.paso for a in Avance.objects.filter(alumno=request.user)}
+    ruta=[]
+    for lab in labs_publicados:
+        c=CASOS.get(lab.codigo)
+        if not c:continue
+        ruta.append(dict(lab=lab,c=c,paso=avances.get((lab.pk,c['version']),0),total=len(c['preguntas'])))
+    codigo=request.GET.get('lab','')
+    actual=next((i for i in ruta if i['lab'].codigo==codigo),None)
+    if codigo and not actual:
+        if request.method=='POST':
+            return HttpResponse('Actividad pausada. No se guardó la respuesta. Volvé atrás y reintentá cuando se reanude.',status=409)
+        messages.warning(request,'Actividad pausada. Elegí otra ficha.')
+        return redirect('/')
+    pregunta=None
+    if evento.fase=="activo" and actual and actual['paso']<actual['total']:
+        pregunta=actual['c']['preguntas'][actual['paso']]
+    if request.method=='POST':
+        if not pregunta or request.POST.get('paso')!=str(actual['paso']): return HttpResponse(status=409)
+        opcion=request.POST.get('opcion')
+        if opcion not in map(str,range(len(pregunta[1]))): return HttpResponse(status=400)
+        evidencia=request.POST.get('fuente','')
+        razon=request.POST.get('razon','').strip()
+        if evidencia not in map(str,range(len(actual['c']['datos']))) or not 12<=len(razon)<=500:
+            return HttpResponse('Elegí una fuente y justificá tu conclusión en 12 a 500 caracteres.',status=400)
+        ok=int(opcion)==pregunta[2] and int(evidencia) in actual['c']['fuentes'][actual['paso']]
+        with transaction.atomic():
+            # La pausa y la suspensión se serializan con la escritura.
+            if not Evento.objects.select_for_update().filter(pk=1,fase='activo').first():
+                return HttpResponse('La práctica no está activa.',status=409)
+            if not Laboratorio.objects.select_for_update().filter(pk=actual['lab'].pk,publicado=True).first():
+                return HttpResponse('Actividad pausada. Conservá tu respuesta.',status=409)
+            if not Inscripcion.objects.select_for_update().filter(usuario=request.user,estado='Confirmada').first():
+                return HttpResponse(status=403)
+            a,_=Avance.objects.get_or_create(alumno=request.user,laboratorio=actual['lab'],version=actual['c']['version'])
+            if not Avance.objects.filter(pk=a.pk,paso=actual['paso']).update(paso=F('paso')+int(ok),intentos=F('intentos')+1,actualizado=now()):
+                return HttpResponse(status=409)
+            Intento.objects.create(avance=a,paso=actual['paso'],opcion=int(opcion),evidencia=int(evidencia),razon=razon,acierto=ok)
+        messages.info(request,'Correcto. '+pregunta[4] if ok else 'Revisá tu decisión. '+pregunta[3])
+        return redirect('/?lab='+codigo)
+    return render(request,'index.html',dict(elegible=all(
+        avances.get((lab.pk,c['version']),0)>=len(c['preguntas'])
+        for lab,c in requeridos
+    ) and len(requeridos)==len(CASOS),siguiente=next((i for i in ruta if i['paso']<i['total']),None),hechos=sum(i['paso'] for i in ruta),pasos=sum(i['total'] for i in ruta),estado=estado(evento=evento,labs=labs_publicados),registro=registro,resultado=Resultado.objects.filter(alumno=request.user).first(),evento=evento,ruta=ruta,actual=actual,pregunta=pregunta))
+
+@login_required(login_url='/')
+@require_POST
+@transaction.atomic
+def examen(request):
+    if not getattr(request,'_inscripcion',None):
+        get_object_or_404(Inscripcion,usuario=request.user,estado='Confirmada')
+    if not Evento.objects.select_for_update().filter(pk=1,evaluacion=True,fase='activo').first():
+        return HttpResponse(status=403)
+    if not Inscripcion.objects.select_for_update().filter(usuario=request.user,estado='Confirmada').first():
+        return HttpResponse(status=403)
+    completos={(a.laboratorio.codigo,a.version):a.paso for a in Avance.objects.filter(alumno=request.user).select_related('laboratorio')}
+    for k,c in CASOS.items():
+        if completos.get((k,c['version']),0)<len(c['preguntas']):
+            messages.warning(request,'Completá las tres fichas primero.')
+            return redirect('/')
+    respuestas=[request.POST.get(x) for x in ('a','b','c')]
+    if any(x not in ('0','1') for x in respuestas):return HttpResponse(status=400)
+    Resultado.objects.get_or_create(alumno=request.user,defaults={'puntos':sum(x==y for x,y in zip(respuestas,'101'))})
+    return redirect('/')
+
+def verificar(request,codigo):
+    c=get_object_or_404(Certificado,verificacion=codigo)
+    return render(request,'validar.html',{'certificado':c})

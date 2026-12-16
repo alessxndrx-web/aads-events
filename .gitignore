@@ -1,0 +1,17 @@
+*.sqlite*
+.env*
+__pycache__/
+node_modules/
+*.log
+
+staticfiles/
+
+*.db
+*.pem
+*.csv
+*.dump
+*.log
+.venv/
+*.sqlite3*
+handover/
+*.dump

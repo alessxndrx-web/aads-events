@@ -1,0 +1,10 @@
+<small>Mi espacio de aprendizaje · Campus</small>
+{% if 'ruta' not in request.GET %}<h1>Hola, {{registro.nombre}}</h1>
+<section class="hero dark"><div><small>Masterclass · 20 diciembre 2026</small><h2>Hacking ético en la era de la inteligencia artificial</h2>
+<p id="reloj"></p><div class="row">{% if siguiente %}<a class="btn primary" href="/?lab={{siguiente.lab.codigo}}">Continuar aprendizaje →</a>{% endif %}<a href="/?ruta">Ver Learning Roadmap</a></div></div>
+<div><svg width="148" height="86" viewBox="0 0 148 86" fill="none" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="144" height="82" rx="10" stroke="#94b4d4"/><rect x="22" y="16" width="104" height="54" rx="7" stroke="#dbb998"/><rect x="45" y="26" width="58" height="34" rx="5" stroke="#ff99b2"/><circle cx="74" cy="43" r="6" fill="#ff99b2"/></svg>
+<p>{{hechos}} de {{pasos}} decisiones resueltas</p>{% if pasos %}<progress aria-label="Decisiones resueltas" value="{{hechos}}" max="{{pasos}}"></progress>{% endif %}</div></section>
+{% else %}<h1>Learning Roadmap</h1><p>{{hechos}} de {{pasos}} decisiones resueltas en actividades publicadas.</p>{% endif %}
+<div class="rail"><section><h2>Tu recorrido en ciberseguridad</h2>{% include 'roadmap.html' %}</section>
+<aside><details class="box"><summary>Mi inscripción</summary>{{registro.codigo}} · {{registro.estado}}</details><div class="box"><small>Próxima acción</small>{% if siguiente %}<h3>{{siguiente.c.titulo}}</h3><p>{{siguiente.c.objetivo}}</p><a href="/?lab={{siguiente.lab.codigo}}">Abrir sala →</a>{% else %}Sin actividades pendientes publicadas.{% endif %}</div>
+<div class="box"><h3>Clase en vivo</h3>{% if not evento.sala %}Sala cerrada.{% elif evento.meet %}<a href="{{evento.meet}}" rel="noreferrer" target="_blank">Entrar a Google Meet ↗</a>{% else %}Enlace pendiente del instructor.{% endif %}<p>20 dic · 14:00 Nicaragua</p><a href="/guia/">Guía sin conexión ↓</a></div></aside></div>

@@ -1,0 +1,10 @@
+<section class="box narrow">{% if resultado %}<h2>Evaluación · {{resultado.puntos}}/3</h2><p>Se registró tu entrega. La emisión del certificado depende de la asistencia.</p><a href="/?certificado">Consultar certificado</a>
+{% elif evento.evaluacion and not elegible %}<small>Evaluación final · 3 preguntas</small><h1>Completá las tres salas</h1>
+{% for i in ruta %}<p><a href="/?lab={{i.lab.codigo}}">{{i.c.titulo}}</a> · {{i.paso}}/{{i.total}}</p>{% endfor %}
+<p>Si falta una sala, consultá al instructor para saber cuándo se habilitará.</p><a href="/?ruta">Volver al recorrido</a>
+{% elif evento.evaluacion %}<article><h2>Evaluación final</h2>Completá primero las tres fichas. Un solo envío.
+<form action="/evaluar/" method="post">{% csrf_token %}
+<label>¿Una coincidencia demuestra causalidad?<select required name="a"><option value="">Elegí una respuesta</option><option value="0">Sí</option><option value="1">No</option></select></label>
+<label>¿Verificarías el servicio después de corregirlo?<select required name="b"><option value="">Elegí una respuesta</option><option value="0">Sí</option><option value="1">No</option></select></label>
+<label>¿Un resumen de IA sustituye la evidencia?<select required name="c"><option value="">Elegí una respuesta</option><option value="0">Sí</option><option value="1">No</option></select></label>
+<button>Enviar evaluación</button></form></article>{% else %}<h2>Evaluación cerrada</h2>{% endif %}</section>

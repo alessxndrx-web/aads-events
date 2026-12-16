@@ -1,0 +1,68 @@
+name: Events CI
+on:
+  pull_request:
+  push:
+    branches: ['feat/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: events-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: PostgreSQL del runner en un clúster efímero
+        shell: bash
+        run: |
+          set -euo pipefail
+          pg_bin=$(pg_config --bindir)
+          "$pg_bin/postgres" --version
+          secret=$(openssl rand -hex 24)
+          echo "::add-mask::$secret"
+          printf 'PGPASSWORD=%s\n' "$secret" >> "$GITHUB_ENV"
+          "$pg_bin/initdb" -D "$RUNNER_TEMP/events-db" -U postgres -E UTF8 --locale=C --auth=scram-sha-256 --pwfile=<(echo "$secret")
+          "$pg_bin/pg_ctl" -D "$RUNNER_TEMP/events-db" -l "$RUNNER_TEMP/events-db.log" -o "-h 127.0.0.1 -p 55432 -k $RUNNER_TEMP" -w start
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          echo "AADS_SECRET=$(python -c 'import secrets;print(secrets.token_hex(56))')" >> "$GITHUB_ENV"
+          python -m pip install -r requirements.txt
+          python -m pip check
+          pipx install pip-audit==2.9.0
+          pipx install ruff==0.12.12
+      - run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py collectstatic --noinput
+          python -m compileall -q aula portal
+          ruff check --select E9,F63,F7,F82 aula portal
+      - name: SQLite
+        run: set -euo pipefail; python manage.py test -v 2 2>&1 | tee sqlite.log
+        shell: bash
+      - name: PostgreSQL
+        env:
+          PGDATABASE: postgres
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPORT: 55432
+        run: |
+          python manage.py migrate --noinput
+          set -euo pipefail
+          python manage.py test -v 2 2>&1 | tee postgres.log
+        shell: bash
+      - run: pip-audit -r requirements.txt -f json -o audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: events-checks
+          path: |
+            *.log
+            audit.json
+          retention-days: 5
