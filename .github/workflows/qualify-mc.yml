@@ -1,0 +1,31 @@
+name: Firefox MC 1.0
+on:
+  pull_request:
+    branches: [release/masterclass-1.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 520fb954e6b8f3efaa032149e36327f7d2d2427b
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verificar identidad del candidato
+        run: |
+          test "$(git rev-parse HEAD)" = 520fb954e6b8f3efaa032149e36327f7d2d2427b
+          test "$(git rev-parse HEAD^{tree})" = 6e4e50af286fc022f55538bf913f8c249a051541
+          git rev-parse HEAD
+          python -m pip install -r requirements.txt playwright==1.66.0
+          python -m playwright install --with-deps firefox
+      - name: Ejecutar recorrido completo sin red externa de aplicación
+        run: |
+          export AADS_SECRET="$(python -c 'import secrets; print(secrets.token_hex(48))')"
+          python manage.py collectstatic --noinput
+          python ensayo.py firefox
