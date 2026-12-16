@@ -34,3 +34,33 @@ if(el('estado')){
  }
  setTimeout(consultar,12000+Math.random()*5000)
 }
+if(el('room')){
+ const modes=document.querySelectorAll('[data-mode]')
+ function layout(mode){
+  el('room').dataset.layout=mode
+  modes.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode)))
+ }
+ modes.forEach(btn=>btn.onclick=()=>layout(btn.dataset.mode))
+ const source=document.querySelector('[name=fuente]')
+ const rows=[...document.querySelectorAll('blockquote')]
+ for(const row of rows){
+  row.dataset.search=row.textContent.toLowerCase()
+  if(!source)continue
+  const cite=document.createElement('button')
+  cite.type='button'
+  cite.textContent='Citar ficha '+(Number(row.dataset.index)+1)
+  cite.onclick=()=>{
+   source.value=row.dataset.index
+   source.dispatchEvent(new Event('change',{bubbles:true}))
+   source.dispatchEvent(new Event('input',{bubbles:true}))
+   layout('both')
+   source.focus()
+  }
+  row.append(document.createElement('br'),cite)
+ }
+ if(source)source.onchange=()=>rows.forEach(row=>row.querySelector('button').setAttribute('aria-pressed',String(source.value===row.dataset.index)))
+ el('filtro').oninput=e=>{
+  rows.forEach(row=>row.hidden=!row.dataset.search.includes(e.target.value.trim().toLowerCase()))
+  el('matches').textContent=rows.filter(row=>!row.hidden).length+' fichas visibles'
+ }
+}
