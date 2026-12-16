@@ -31,6 +31,10 @@ class Masterclass(TestCase):
         self.assertContains(self.client.post(url,{'paso':'0'}),'No se guardó',status_code=409)
         self.assertFalse(Avance.objects.exists())
 
+    def test_sala_sin_enlace(self):
+        Evento.objects.update(sala=True,meet='')
+        self.assertFalse(self.client.get('/estado/').json()['sala'])
+
     def test_guia(self):
         Laboratorio.objects.filter(codigo='LAB-003').update(publicado=False)
         response=self.client.get('/guia/')

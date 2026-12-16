@@ -105,3 +105,34 @@ if(el('compare')){
   el('pair').textContent=picked.length===2?picked.map(x=>x[1]).join(' ↔ '):'Marcá exactamente dos fichas para compararlas.'
  }
 }
+
+// Un borrador por inscripción, versión y actividad dentro de esta pestaña.
+try {
+ const prefix='aads:respuesta:'
+ const logout=document.querySelector('form[action="/salir/"]')
+ function clearDrafts(){
+  for(const k of Object.keys(sessionStorage))if(k.startsWith(prefix))sessionStorage.removeItem(k)
+ }
+ if(!logout)clearDrafts()
+ else logout.addEventListener('submit',clearDrafts)
+ const room=el('room')
+ if(room){
+  const key=prefix+room.dataset.draft
+  const step=room.dataset.step
+  const form=room.querySelector('form')
+  const draft=JSON.parse(sessionStorage.getItem(key)||'null')
+  if(draft && (draft.step!==step || Date.now()-draft.at>14400000))sessionStorage.removeItem(key)
+  else if(form && draft){
+   for(const field of ['razon','opcion','fuente'])form.elements[field].value=draft[field]
+   form.elements.fuente.dispatchEvent(new Event('change'))
+   form.elements.razon.dispatchEvent(new Event('input',{bubbles:true}))
+   el('connection').textContent='Borrador recuperado en esta pestaña. Pendiente de envío.'
+  }
+  if(form)form.addEventListener('input',()=>{
+   try{
+    const {razon,opcion,fuente}=form.elements
+    sessionStorage.setItem(key,JSON.stringify({step,at:Date.now(),razon:razon.value,opcion:opcion.value,fuente:fuente.value}))
+   }catch{el('connection').textContent='Copiá tu respuesta antes de salir. No se pudo guardar el borrador.'}
+  })
+ }
+}catch{/* El navegador puede deshabilitar el almacenamiento. */}
