@@ -6,12 +6,18 @@ import urllib.parse
 import urllib.error
 import psutil
 
-sys.path.insert(0, '/working_dir/c_91cc81d45487a485/repo')
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent.parent
+sys.path.insert(0,str(ROOT))
 os.environ['DJANGO_SETTINGS_MODULE'] = 'portal.settings'
 SECRET = os.environ['AADS_SECRET']
 
 import django
 django.setup()
+from django.conf import settings
+if (settings.LIVE or os.getenv('AADS_EPHEMERAL_BENCH')!='yes' or
+        os.getenv('PGHOST')!='127.0.0.1' or not os.getenv('PGDATABASE','').startswith('aads_qa_')):
+    raise RuntimeError('Solo PostgreSQL local descartable aads_qa_* con AADS_EPHEMERAL_BENCH=yes')
 from django.core import signing
 from django.db import connection, connections
 from aula.models import Inscripcion, Intento, Limite
@@ -79,7 +85,6 @@ def run_user_flow(user_idx, base_url, run_tag):
         'franja': 'adulto',
         'edad': 'on',
         'acepto': 'on',
-        'clave': clave,
     }, expected=(302,))
     if not ok: return results
 
@@ -91,12 +96,12 @@ def run_user_flow(user_idx, base_url, run_tag):
     csrf = m.group(1) if m else csrf
     ok, _, _ = req('verificar', 'POST', '/verificar/', {
         'csrfmiddlewaretoken': csrf,
-        'token': token,
+        'token': token, 'new_password1': clave, 'new_password2': clave,
     }, expected=(302,))
     if not ok: return results
 
     # 4. GET / + POST / (login)
-    ok, _, html = req('login_get', 'GET', '/', expected=(200,))
+    ok, _, html = req('login_get', 'GET', '/?acceso', expected=(200,))
     m = CSRF_RE.search(html)
     csrf = m.group(1) if m else csrf
     ok, _, _ = req('login', 'POST', '/', {
@@ -142,7 +147,7 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
     env['AADS_TRUSTED_PROXIES'] = '127.0.0.1/32'
     env['AADS_TRUSTED_PROXY_HOPS'] = '1'
     env['AADS_EMAIL_DISPATCH_MODE'] = 'sync'
-    proc = subprocess.Popen(cmd, env=env, cwd='/working_dir/c_91cc81d45487a485/repo',
+    proc = subprocess.Popen(cmd, env=env, cwd=ROOT,
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     base_url = f'http://127.0.0.1:{port}'
     # Wait for server ready
@@ -156,8 +161,8 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
         except Exception:
             time.sleep(0.25)
     if not ready:
-        err = proc.stderr.read().decode(errors='ignore')
         proc.terminate()
+        err = proc.communicate(timeout=5)[1].decode(errors='ignore')
         raise RuntimeError(f"Server {server_name} failed to start: {err}")
 
     p_server = psutil.Process(proc.pid)
@@ -241,8 +246,8 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
 
 if __name__ == '__main__':
     mode = sys.argv[1]
-    py = '/working_dir/c_91cc81d45487a485/venv/bin/python'
-    guni = '/working_dir/c_91cc81d45487a485/venv/bin/gunicorn'
+    py = sys.executable
+    guni = 'gunicorn'
     results = []
     if mode == 'compare':
         servers = [
@@ -253,7 +258,7 @@ if __name__ == '__main__':
         ]
         for name, cmd, port in servers:
             results.append(run_benchmark(name, cmd, port, [10, 25]))
-        with open('/working_dir/c_91cc81d45487a485/bench_compare.json', 'w') as f:
+        with open('bench_compare.json', 'w') as f:
             json.dump(results, f, indent=2)
     elif mode == 'progressive':
         # Run progressive 1, 5, 10, 25, 50 on chosen server
@@ -264,6 +269,6 @@ if __name__ == '__main__':
             cmd = [guni, '--bind=127.0.0.1:8895', '--workers=4', '--worker-class=sync', 'portal.wsgi:application']
         else:
             cmd = [py, '-m', 'waitress', '--listen=127.0.0.1:8895', '--threads=4', 'portal.wsgi:application']
-        res = run_benchmark(srv, cmd, 8895, [1, 5, 10, 25, 50])
-        with open('/working_dir/c_91cc81d45487a485/bench_progressive.json', 'w') as f:
+        res = run_benchmark(srv, cmd, 8895, [1, 5, 10, 25, 50] if '--extended' in sys.argv else [1, 5, 10])
+        with open('bench_progressive.json', 'w') as f:
             json.dump(res, f, indent=2)
