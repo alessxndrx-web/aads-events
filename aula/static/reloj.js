@@ -87,3 +87,21 @@ if(!navigator.onLine)connectivity()
 if(el('room'))el('room').addEventListener('submit',event=>{
  if(!navigator.onLine){event.preventDefault();connectivity();el('connection').scrollIntoView()}
 })
+
+if(el('compare')){
+ const choices=[]
+ const comparison=el('compare')
+ comparison.hidden=false
+ for(const row of document.querySelectorAll('blockquote')){
+  const label=document.createElement('label')
+  const input=document.createElement('input')
+  input.type='checkbox'
+  label.append(input, ' Comparar ficha '+(Number(row.dataset.index)+1))
+  choices.push([input,row.firstChild.textContent])
+  row.append(label)
+ }
+ comparison.onclick=()=>{
+  const picked=choices.filter(([box])=>box.checked)
+  el('pair').textContent=picked.length===2?picked.map(x=>x[1]).join(' ↔ '):'Marcá exactamente dos fichas para compararlas.'
+ }
+}

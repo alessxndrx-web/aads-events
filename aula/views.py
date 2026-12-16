@@ -65,7 +65,7 @@ def vivo(request):
 def guia(request):
     texto='AADS · Simulación sin conexión. Anotá código, decisión y evidencia.\n'
     for k,c in CASOS.items():
-        texto+='\n'+k+' · '+c['titulo']+'\n'+'\n'.join(c['datos'])+'\n'
+        texto+='\n'+k+' · '+c['titulo']+'\n'+c['objetivo']+'\n'+c['glosario']+'\n'+'\n'.join(c['datos'])+'\n'
         for q,ops,*_ in c['preguntas']:
             texto+=q+'\n'+' / '.join(ops)+'\n'
     return HttpResponse(texto,content_type='text/plain; charset=utf-8',headers={'Content-Disposition':'attachment; filename=AADS.txt'})
