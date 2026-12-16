@@ -88,7 +88,8 @@ def _ejecutar_trabajo_reclamado(job_id):
             job.save(update_fields=['estado','ultimo_error','actualizado'])
             Inscripcion.objects.filter(pk=job.inscripcion_id,nonce=job.nonce,estado='Pendiente').update(envio='Expirado')
             return 'expirado'
-        if job.inscripcion.estado!='Pendiente' or job.inscripcion.nonce!=job.nonce:
+        target='Confirmada' if job.tipo=='clave' else 'Pendiente'
+        if job.inscripcion.estado!=target or job.inscripcion.nonce!=job.nonce:
             job.estado='Obsoleto'
             job.save(update_fields=['estado','actualizado'])
             return 'obsoleto'
@@ -117,7 +118,7 @@ def _ejecutar_trabajo_reclamado(job_id):
             job.intentos+=1
             job.ultimo_error=''
             job.save(update_fields=['estado','intentos','ultimo_error','actualizado','cuerpo'])
-            Inscripcion.objects.filter(pk=ins_id,nonce=nonce).update(envio='Aceptado por transporte')
+            Inscripcion.objects.filter(pk=ins_id,nonce=nonce,estado='Pendiente').update(envio='Aceptado por transporte')
             return 'aceptado'
         job.intentos+=1
         job.ultimo_error=err
