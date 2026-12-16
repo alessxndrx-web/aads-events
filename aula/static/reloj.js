@@ -20,7 +20,11 @@ if(el('estado')){
  if(document.hidden){setTimeout(consultar,30000);return}
  try{
  const r=await fetch('/estado/',{cache:'no-store',signal:AbortSignal.timeout(10000)})
- if(!r.ok||r.redirected)throw Error()
+ if(r.redirected||r.status===403){
+  el('cambio').textContent='La sesión terminó. Copiá tu respuesta antes de iniciar sesión otra vez.'
+  return
+ }
+ if(!r.ok)throw Error()
  const next=await r.json()
  delay=15000
  el('aviso').textContent=next.aviso
@@ -65,3 +69,14 @@ if(el('room')){
  }
 }
 if(el('print'))el('print').onclick=()=>window.print()
+
+function connectivity(){
+ const message=navigator.onLine?'Conexión restablecida. Revisá y enviá tu respuesta.':'Sin conexión. Conservá esta pestaña abierta hasta recuperar la red.'
+ if(el('connection'))el('connection').textContent=message
+}
+window.addEventListener('online',connectivity)
+window.addEventListener('offline',connectivity)
+if(!navigator.onLine)connectivity()
+if(el('room'))el('room').addEventListener('submit',event=>{
+ if(!navigator.onLine){event.preventDefault();connectivity();el('connection').scrollIntoView()}
+})

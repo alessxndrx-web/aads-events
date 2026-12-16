@@ -74,3 +74,8 @@ blockquote:has([aria-pressed=true]){border-color:#ff99b2}
 .diploma{padding:8%;border-top:10px solid var(--red);text-align:center}
 .diploma h2{color:var(--red);margin:36px auto}
 @media print{header,.skip,#print,#aviso,#instrucciones,#cambio,.notice{display:none}.diploma,.diploma *{background:white;color:#29252a}.diploma{break-inside:avoid}}
+.publicMenu,.notice:empty,#aviso:empty,#cambio:empty,#instrucciones:empty{display:none}
+@media(max-width:960px){.v2-portal-hero{grid-template-columns:1fr}.v2-portal-hero>*{grid-column:auto}}
+@media(max-width:640px){.publicMenu{display:block;border-top:1px solid var(--v2-line)}.publicMenu summary{padding:10px 16px}.nav .row{gap:6px}.nav .btn,.nav button{font-size:.8rem;padding:8px}.bar a{padding:4px 0}}
+.stage summary span{display:inline-block}summary:focus-visible{outline-offset:0}
+#room label:has(input[type=radio]){min-height:44px;cursor:pointer}
