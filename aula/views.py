@@ -94,7 +94,9 @@ def inicio(request):
         return render(request,'index.html',dict(form=form,evento=evento,alta=alta))
     if request.user.is_staff: return redirect('/rectoria/')
     registro=getattr(request,'_inscripcion',None) or get_object_or_404(Inscripcion,usuario=request.user,estado='Confirmada')
-    labs_publicados=list(Laboratorio.objects.filter(publicado=True).order_by('codigo'))
+    labs=list(Laboratorio.objects.order_by('codigo'))
+    labs_publicados=[lab for lab in labs if lab.publicado]
+    requeridos=[(lab,CASOS[lab.codigo]) for lab in labs if lab.codigo in CASOS]
     avances={(a.laboratorio_id,a.version):a.paso for a in Avance.objects.filter(alumno=request.user)}
     ruta=[]
     for lab in labs_publicados:
@@ -125,7 +127,10 @@ def inicio(request):
             Intento.objects.create(avance=a,paso=actual['paso'],opcion=int(opcion),evidencia=int(evidencia),razon=razon,acierto=ok)
         messages.info(request,'Correcto. '+pregunta[4] if ok else 'Revisá tu decisión. '+pregunta[3])
         return redirect('/?lab='+codigo)
-    return render(request,'index.html',dict(siguiente=next((i for i in ruta if i['paso']<i['total']),None),hechos=sum(i['paso'] for i in ruta),pasos=sum(i['total'] for i in ruta),estado=estado(evento=evento,labs=labs_publicados),registro=registro,resultado=Resultado.objects.filter(alumno=request.user).first(),evento=evento,ruta=ruta,actual=actual,pregunta=pregunta))
+    return render(request,'index.html',dict(elegible=all(
+        avances.get((lab.pk,c['version']),0)>=len(c['preguntas'])
+        for lab,c in requeridos
+    ) and len(requeridos)==len(CASOS),siguiente=next((i for i in ruta if i['paso']<i['total']),None),hechos=sum(i['paso'] for i in ruta),pasos=sum(i['total'] for i in ruta),estado=estado(evento=evento,labs=labs_publicados),registro=registro,resultado=Resultado.objects.filter(alumno=request.user).first(),evento=evento,ruta=ruta,actual=actual,pregunta=pregunta))
 
 @login_required(login_url='/')
 @require_POST
