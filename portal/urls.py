@@ -13,3 +13,5 @@ urlpatterns+=[
 
 from aula.admin import resumen
 urlpatterns.append(path('control/',admin.site.admin_view(resumen)))
+from aula.seguridad import segundo,verificar,reenviar
+urlpatterns += [path('factor/',segundo),path('verificar/',verificar),path('reenviar/',reenviar)]

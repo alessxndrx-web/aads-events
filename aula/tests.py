@@ -9,11 +9,14 @@ import secrets
 class Flujo(TestCase):
     def test_registro(self):
         p=secrets.token_urlsafe(18)
-        data=dict(nombre='Ejemplo Uno',correo='uno@example.invalid',pais='NI',experiencia='Inicial',acepto='on',clave=p)
+        data=dict(franja='adulto',nombre='Ejemplo Uno',correo='uno@example.invalid',pais='NI',experiencia='Inicial',acepto='on',clave=p)
         self.client.post('/?alta',data)
         self.assertFalse(User.objects.exists())
         data['edad']='on'
         self.assertEqual(self.client.post('/?alta',data).status_code,302)
+        token=mail.outbox[-1].body.split('#')[-1]
+        self.assertEqual(self.client.post('/verificar/',dict(token=token)).status_code,302)
+        self.assertEqual(self.client.post('/verificar/',dict(token=token)).status_code,400)
         self.assertContains(self.client.get('/'),'confirmada')
         self.client.post('/salir/')
         self.client.post('/?alta',data)
@@ -46,7 +49,7 @@ class Flujo(TestCase):
         Laboratorio.objects.update(publicado=False)
         self.assertEqual(self.client.get(url).status_code,302)
     def test_panel(self):
-        self.client.force_login(User.objects.create_superuser('prueba',password=secrets.token_hex()))
+        mfa(self.client,User.objects.create_superuser('prueba',password=secrets.token_hex()))
         self.assertEqual(self.client.get('/rectoria/').status_code,200)
         e=Evento.objects.get()
         e.meet='https://example.org/'
@@ -86,7 +89,7 @@ class Control(TestCase):
         self.u.refresh_from_db()
         self.assertTrue(self.u.check_password(clave))
     def test_exportacion(self):
-        self.client.force_login(User.objects.create_superuser('admin',password=secrets.token_hex()))
+        mfa(self.client,User.objects.create_superuser('admin',password=secrets.token_hex()))
         self.assertEqual(self.client.get('/control/').status_code,200)
         path='/rectoria/aula/inscripcion/'
         def accion(k):return self.client.post(path,dict(action=k,_selected_action=self.r.pk,index=0))
@@ -105,7 +108,7 @@ class Control(TestCase):
 
     def test_pausa_y_reapertura(self):
         rector=Client()
-        rector.force_login(User.objects.create_superuser('director',password=secrets.token_hex()))
+        mfa(rector,User.objects.create_superuser('director',password=secrets.token_hex()))
         lab=Laboratorio.objects.get(codigo='LAB-001')
         path=f'/rectoria/aula/laboratorio/{lab.pk}/change/'
         for publicado in (False,True):
@@ -121,3 +124,58 @@ class Control(TestCase):
             self.client.post(url,dict(paso=0,opcion=opcion,fuente=1,razon='Cálculo de porcentaje verificado'))
         avance=Avance.objects.get()
         self.assertEqual((avance.paso,avance.intentos,avance.intento_set.count()),(1,2,2))
+
+
+from .seguridad import configurar
+from unittest.mock import patch
+from django.db import IntegrityError
+import pyotp
+
+def mfa(client,u):
+    seed,_=configurar(u)
+    client.force_login(u)
+    assert client.post('/factor/',{'codigo':pyotp.TOTP(seed).now()}).status_code==302
+
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class Seguridad(TestCase):
+    def datos(self):
+        return dict(correo='test@example.invalid',nombre='Persona Prueba',edad='on',acepto='on',clave=secrets.token_hex(),franja='adulto',pais='NI',experiencia='Inicial')
+    def test_colision(self):
+        with patch('aula.models.Inscripcion.save',side_effect=IntegrityError()):
+            r=self.client.post('/?alta',self.datos())
+        self.assertEqual(r.status_code,200)
+        self.assertIn('correo',r.context['form'].errors)
+        self.assertFalse(User.objects.exists())
+        self.assertNotIn('_auth_user_id',self.client.session)
+    def test_menor(self):
+        self.client.post('/?alta',dict(self.datos(),franja='menor'))
+        self.assertFalse(User.objects.exists())
+    def test_factor(self):
+        u=User.objects.create_superuser('admin',password=secrets.token_hex())
+        self.client.force_login(u)
+        self.assertRedirects(self.client.get('/control/'),'/factor/')
+        seed,codes=configurar(u)
+        for code in [pyotp.TOTP(seed).now(),codes[0]]:
+            self.assertEqual(self.client.post('/factor/',dict(codigo=code)).status_code,302)
+            self.assertEqual(self.client.get('/control/').status_code,200)
+            self.assertEqual(self.client.post('/factor/',dict(codigo=code)).status_code,200)
+        configurar(u,True)
+        self.assertEqual(self.client.get('/control/').status_code,302)
+    def test_reenvio(self):
+        data=self.datos()
+        self.client.post('/?alta',data)
+        token=mail.outbox[-1].body.split('#')[-1]
+        for _ in range(3):self.client.post('/reenviar/',data)
+        self.assertEqual(self.client.post('/reenviar/',data).status_code,429)
+        self.assertEqual(self.client.post('/verificar/',dict(token=token)).status_code,400)
+        self.assertEqual(self.client.post('/reenviar/',{'correo':'otro@example.invalid'}).status_code,302)
+    def test_fallo(self):
+        with patch('aula.seguridad.send_mail',side_effect=OSError()):
+            self.client.post('/?alta',self.datos())
+        self.assertEqual(Inscripcion.objects.get().envio,'Error de envío')
+    def test_caducidad(self):
+        self.client.post('/?alta',self.datos())
+        token=mail.outbox[-1].body.split('#')[-1]
+        import time
+        with patch('django.core.signing.time.time',return_value=time.time()+1900):
+            self.assertEqual(self.client.post('/verificar/',dict(token=token)).status_code,400)

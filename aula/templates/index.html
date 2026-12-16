@@ -1,18 +1,18 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AADS · Aula de diciembre</title><link rel="stylesheet" href="/static/aula.css"><script defer src="/static/reloj.js"></script>
+{% load static %}<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AADS · Aula de diciembre</title><link rel="stylesheet" href="{% static 'aula.css' %}"><script defer src="{% static 'reloj.js' %}"></script>
 <header><a href="/">AADS　/　Aula abierta</a>{% if user.is_authenticated %}<form action="/salir/" method="post">{% csrf_token %}<button>Salir · {{user}}</button></form>{% else %}<a href="/rectoria/">Rectoría</a>{% endif %}</header>
 <main><small>AADS EVENTS　 /　 DICIEMBRE 2026</small>
 {% for m in messages %}<p role="status">{{m}}</p>{% endfor %}
 {% if form %}<div class="dos"><section><small>20 DIC 2026　 ·　 14:00–17:00 NICARAGUA</small>
 <h1>Hacking ético en la era de la <em>inteligencia artificial</em></h1>
-<p>Alessandro Barrios · Google Meet · Desde los 13 años</p>
+<p>Alessandro Barrios · Google Meet · Altas habilitadas solo para mayores de edad</p>
 <p>Analizá un incidente, priorizá correcciones y verificá un informe generado por IA. Tres ejercicios simulados con pistas y progreso guardado.</p>
 <b>Clase y certificado de participación gratuitos</b><p>Emisión sujeta a revisión de asistencia.</p>
 <a href="/guia/">Descargar ejercicios sin conexión ↓</a><hr>
 Programas híbridos · Ciberseguridad, inteligencia artificial, desarrollo de software y redes.</section>
 <article><h2>{% if alta %}Inscripción gratuita{% else %}Entrar al aula{% endif %}</h2>
 {% if alta %}<details><summary>Condiciones y privacidad · MC-2026-v1</summary>Actividad educativa con datos simulados. Usamos tu nombre, correo, país y respuestas para gestionar la clase, el progreso y la participación. No incluyas datos privados en tus respuestas. Solicitá correcciones a rectoría. La publicidad es opcional.</details>{% else %}<a href="/recuperar/">Olvidé mi contraseña</a>{% endif %}<form method="post">{% csrf_token %}{{form.as_p}}<button>{% if alta %}Crear cuenta e inscribirme{% else %}Entrar{% endif %}</button></form>
-<p>{% if alta %}<a href="/">Ya tengo cuenta</a>{% elif evento.abierto %}<a href="/?alta">Inscribirme gratis →</a>{% else %}Inscripciones cerradas{% endif %}</p></article></div>
+<p>{% if alta %}<a href="/">Ya tengo cuenta</a>{% elif evento.abierto %}<a href="/?alta">Inscribirme gratis →</a>{% else %}Inscripciones cerradas{% endif %}</p><details><summary>Reenviar verificación</summary><form action="/reenviar/" method="post">{% csrf_token %}<label>Correo de inscripción<input type="email" name="correo" required></label><button>Reenviar enlace</button></form></details></article></div>
 {% else %}
 {{estado|json_script:"estado"}}<p id="aviso" role="status">{{evento.aviso}}</p><p id="instrucciones">{{evento.instrucciones}}</p><p id="cambio" role="status"></p>
 <details><summary>Mi inscripción · {{registro.nombre}}</summary>{{registro.codigo}} · {{registro.estado}}

@@ -157,3 +157,13 @@ if LIVE:
 PASSWORD_RESET_TIMEOUT=1800
 
 MIDDLEWARE.append('aula.middleware.Control')
+from django.conf.global_settings import PASSWORD_HASHERS as FALLBACK
+PASSWORD_HASHERS=['django.contrib.auth.hashers.Argon2PasswordHasher']+[h for h in FALLBACK if 'Argon2' not in h]
+STORAGES={'default':{'BACKEND':'django.core.files.storage.FileSystemStorage'},
+          'staticfiles':{'BACKEND':'whitenoise.storage.CompressedManifestStaticFilesStorage'}}
+WHITENOISE_MAX_AGE=300
+RETENTION_DAYS=int(os.getenv('RETENTION_DAYS','90'))
+if LIVE:
+    MFA_KEY=os.environ['MFA_KEY']
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS']=True
+    DATABASES['default']['OPTIONS']['prepare_threshold']=None
