@@ -1,0 +1,5 @@
+{% extends "admin/base.html" %}{% load static %}
+{% block title %}{{ title }} · Rectoría AADS{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'rectoria.css' %}"><link rel="icon" href="{% static 'mark.svg' %}">{% endblock %}
+{% block branding %}<div id="site-name"><a href="{% url 'admin:index' %}">AADS · Rectoría</a></div>{% endblock %}
+{% block nav-global %}{% if user.is_superuser %}<a class="control" href="/control/">Panel de instructores →</a>{% endif %}{% endblock %}

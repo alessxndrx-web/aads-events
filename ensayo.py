@@ -73,6 +73,12 @@ with sync_playwright() as pw:
    for step,q in enumerate(case['preguntas']):
     p.wait_for_selector('#datos button')
     if step==0:
+     if code=='LAB-001':
+      p.select_option('#instant','0')
+      assert p.inner_text('#reading').startswith('0 de 20')
+     if code=='LAB-005':
+      p.select_option('#claim','1')
+      assert 'investigación' in p.inner_text('#contrast')
      p.click('[data-mode=read]')
      assert not p.is_visible('#datos')
      p.click('[data-mode=evidence]')

@@ -1,0 +1,6 @@
+@font-face{font-family:Onest;src:url(onest.woff2);font-weight:100 900;font-display:swap}
+html:root,html[data-theme=dark]{--font-family-primary:Onest,sans-serif;--header-bg:#29252a;--header-color:white;--header-branding-color:white;--header-link-color:white;--breadcrumbs-bg:#36556b;--primary:#36556b;--button-bg:#36556b;--default-button-bg:#a42e4d;--default-button-hover-bg:#82233d}
+#header{gap:14px;flex-wrap:wrap}#header .control{font-weight:700;padding:10px}
+#site-name a{font-weight:850;letter-spacing:-.03em}
+#content h1{font-weight:750;letter-spacing:-.035em}
+.module{border-radius:9px}.module caption{border-radius:9px 9px 0 0}

@@ -68,6 +68,13 @@ if(el('room')){
   el('matches').textContent=rows.filter(row=>!row.hidden).length+' fichas visibles'
  }
 }
+if(el('instant'))el('instant').onchange=e=>{
+ el('fail').value=Number(e.target.value)
+ el('reading').textContent=e.target.value+' de 20 respuestas con error 503'
+}
+if(el('claim'))el('claim').onchange=e=>{
+ el('contrast').textContent=e.target.value==='0'?'¿La fuente cuenta reportes, personas o cuentas?':'¿El horario corresponde a la recuperación o al cierre de la investigación?'
+}
 if(el('print'))el('print').onclick=()=>window.print()
 
 function connectivity(){

@@ -79,3 +79,10 @@ blockquote:has([aria-pressed=true]){border-color:#ff99b2}
 @media(max-width:640px){.publicMenu{display:block;border-top:1px solid var(--v2-line)}.publicMenu summary{padding:10px 16px}.nav .row{gap:6px}.nav .btn,.nav button{font-size:.8rem;padding:8px}.bar a{padding:4px 0}}
 .stage summary span{display:inline-block}summary:focus-visible{outline-offset:0}
 #room label:has(input[type=radio]){min-height:44px;cursor:pointer}
+
+.identity{display:grid;grid-template-columns:1.35fr 1fr;align-items:start;gap:32px;max-width:1120px}
+.identity aside{background:var(--warm)}.identity li{margin-bottom:14px}
+.instrument{padding:16px;border:1px solid #59636d;border-radius:10px}
+.instrument select{color:var(--v2-ink)}.instrument progress{margin-bottom:10px;accent-color:#ef91a8}
+.instrument output{color:#9ce3c3}
+@media(max-width:800px){.identity{grid-template-columns:1fr}}
