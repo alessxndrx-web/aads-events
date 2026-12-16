@@ -86,6 +86,10 @@ with sync_playwright() as pw:
      assert p.locator('blockquote:visible').count()==0
      p.fill('#filtro','')
      p.click('#orden')
+     for box in p.locator('#datos input[type=checkbox]').all()[:2]:
+      box.check()
+     p.click('#compare')
+     assert '↔' in p.inner_text('#pair')
     index=case['fuentes'][step][0]
     p.click('blockquote[data-index="'+str(index)+'"] button')
     assert p.input_value('[name=fuente]')==str(index)
@@ -99,7 +103,7 @@ with sync_playwright() as pw:
    assert 'Actividad completada' in p.inner_text('main')
   p.click('header form button')
   login()
-  assert '8 de 8' in p.inner_text('main')
+  assert '15 de 15' in p.inner_text('main')
   p.goto(url+'/?evaluacion')
   for k,v in zip('abc','101'):p.select_option('[name='+k+']',v)
   p.click('main form button')
