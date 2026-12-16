@@ -1,0 +1,1 @@
+{% for i in ruta %}<a href="/?lab={{i.lab.codigo}}"><small>{{i.lab.codigo}} · {{i.paso}}/{{i.total}}</small><br>{{i.c.titulo}}<progress aria-label="{{i.c.titulo}}" value="{{i.paso}}" max="{{i.total}}"></progress></a>{% empty %}Sin actividades publicadas.{% endfor %}

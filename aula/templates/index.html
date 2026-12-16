@@ -8,20 +8,8 @@
 {% if alta %}<details><summary>Condiciones y privacidad · MC-2026-v1</summary>Actividad educativa con datos simulados. Usamos tu nombre, correo, país y respuestas para gestionar la clase, el progreso y la participación. No incluyas datos privados en tus respuestas. Solicitá correcciones a rectoría. La publicidad es opcional.</details>{% else %}<a href="/recuperar/">Olvidé mi contraseña</a>{% endif %}<form method="post">{% csrf_token %}{{form.as_p}}<button>{% if alta %}Crear cuenta e inscribirme{% else %}Entrar{% endif %}</button></form><p>{% if alta %}<a href="/?acceso">Ya tengo cuenta</a>{% elif evento.abierto %}<a href="/?alta">Inscribirme gratis →</a>{% else %}Inscripciones cerradas{% endif %}</p><details><summary>Reenviar verificación</summary><form action="/reenviar/" method="post">{% csrf_token %}<label>Correo de inscripción<input type="email" name="correo" required></label><button>Reenviar enlace</button></form></details></article></section>
 {% else %}{% include 'portal.html' %}{% endif %}
 {% else %}<div class="wrap">{{estado|json_script:"estado"}}<p id="aviso" role="status">{{evento.aviso}}</p><p id="instrucciones">{{evento.instrucciones}}</p><p id="cambio" role="status"></p>
-<details><summary>Mi inscripción · {{registro.nombre}}</summary>{{registro.codigo}} · {{registro.estado}}
-{% if registro.certificado and not registro.certificado.revocado %}<h2>Certificado de participación · AADS</h2>{{registro.certificado.nombre}} participó en Hacking Ético en la Era de la Inteligencia Artificial · 20 de diciembre de 2026 · Alessandro Barrios. N.º {{registro.certificado.pk}} · <a href="/validar/{{registro.certificado.verificacion}}/">{{registro.certificado.verificacion}}</a>{% endif %}</details>
-<div class="tres"><nav><h2>Mi recorrido</h2>{% for i in ruta %}<a href="/?lab={{i.lab.codigo}}"><small>{{i.lab.codigo}} · {{i.paso}}/{{i.total}}</small><br>{{i.c.titulo}}<progress aria-label="{{i.c.titulo}}" value="{{i.paso}}" max="{{i.total}}"></progress></a>{% empty %}Sin actividades publicadas.{% endfor %}<a href="/guia/">Guía sin conexión ↓</a></nav>
-<article>{% if actual %}<small>SIMULACIÓN · {{actual.c.minutos}} MIN</small><h2>{{actual.c.titulo}}</h2><p>{{actual.c.objetivo}}</p>
-<label>Filtrar evidencias <input id="filtro" disabled type="search" placeholder="Palabra o instante"></label><button id="orden" disabled type="button">Invertir orden</button><section id="datos">{% for dato in actual.c.datos %}<blockquote>{{forloop.counter}} · {{dato}}</blockquote>{% endfor %}</section>
-{% if pregunta %}<form method="post">{% csrf_token %}<input type="hidden" name="paso" value="{{actual.paso}}"><fieldset><legend>{{pregunta.0}}</legend>{% for op in pregunta.1 %}<label><input type="radio" required name="opcion" value="{{forloop.counter0}}"> {{op}}</label>{% endfor %}</fieldset><label>¿Qué fuente respalda tu decisión?<select name="fuente" required><option value="">Elegí evidencia</option>{% for d in actual.c.datos %}<option value="{{forloop.counter0}}">Ficha {{forloop.counter}}</option>{% endfor %}</select></label>
-<label>Explicá tu razonamiento<textarea required name="razon" minlength="12" maxlength="500"></textarea></label><p>Se califican decisión y fuente. El instructor puede revisar tu explicación.</p><button>Validar decisión</button></form>
-{% else %}<h3>Actividad completada ✓</h3><a href="/">Volver al recorrido</a>{% endif %}
-{% else %}<small>20 DICIEMBRE · 14:00 NICARAGUA</small><h1>Sala de espera</h1><p id="reloj"></p>Elegí una actividad del recorrido. Cada acierto se guarda automáticamente. Podés salir y volver con tu correo.{% endif %}</article>
-<aside><h3>Clase en vivo</h3>{% if not evento.sala %}Sala cerrada.{% elif evento.meet %}<a href="{{evento.meet}}" rel="noreferrer" target="_blank">Entrar a Google Meet ↗</a>{% else %}Enlace pendiente del instructor.{% endif %}
-{% if pregunta %}<hr><h3>Ayuda</h3><details><summary>Pista 1</summary>Compará cada opción con las fuentes de la ficha.</details><details><summary>Pista 2</summary>{{pregunta.3}}</details><p>{{actual.c.criterio}}</p>{% endif %}</aside></div>
-{% if resultado %}<h2>Evaluación · {{resultado.puntos}}/3</h2>{% elif evento.evaluacion %}<article><h2>Evaluación final</h2>Completá primero las tres fichas. Un solo envío.
-<form action="/evaluar/" method="post">{% csrf_token %}
-<label>¿Una coincidencia demuestra causalidad?<select name="a"><option value="0">Sí</option><option value="1">No</option></select></label>
-<label>¿Verificarías el servicio después de corregirlo?<select name="b"><option value="0">Sí</option><option value="1">No</option></select></label>
-<label>¿Un resumen de IA sustituye la evidencia?<select name="c"><option value="0">Sí</option><option value="1">No</option></select></label>
-<button>Enviar evaluación</button></form></article>{% endif %}</div>{% endif %}{% endblock %}
+{% if actual %}{% include 'room.html' %}
+{% elif 'certificado' in request.GET %}{% include 'diploma.html' %}
+{% elif 'evaluacion' in request.GET %}{% include 'exam.html' %}
+{% else %}{% include 'campus.html' %}{% endif %}
+</div>{% endif %}{% endblock %}
