@@ -98,6 +98,11 @@ with sync_playwright() as pw:
     p.context.set_offline(True)
     p.wait_for_selector('#connection:not(:empty)')
     p.context.set_offline(False)
+    if step==0:
+     p.reload()
+     assert p.input_value('textarea')=='La ficha registra el intervalo indicado.'
+     assert p.input_value('[name=fuente]')==str(index)
+     assert p.locator('[name=opcion]:checked').input_value()==str(q[2])
     with p.expect_navigation():p.click('#room form button')
     assert 'Correcto.' in p.inner_text('main')
    assert 'Actividad completada' in p.inner_text('main')

@@ -28,6 +28,12 @@ def llave():
 def digest(valor):
     return salted_hmac('events-v2',str(valor),algorithm='sha256').hexdigest()
 
+def reserva(code):
+    # Enrolamiento separado de las claves de sesión y de firma de enlaces.
+    if settings.LIVE:
+        return salted_hmac('aads-recovery-v1',code,secret=settings.MFA_KEY,algorithm='sha256').hexdigest()
+    return digest(code)
+
 def auditar(u,accion):
     LogEntry.objects.create(user=u,object_repr='MFA',action_flag=CHANGE,change_message=accion)
 
@@ -39,7 +45,7 @@ def configurar(u,revocar=False):
         if revocar:return
         seed=pyotp.random_base32()
         codes=[secrets.token_hex(10) for _ in range(8)]
-        Factor.objects.create(usuario=u,secreto=llave().encrypt(seed.encode()),reservas=list(map(digest,codes)))
+        Factor.objects.create(usuario=u,secreto=llave().encrypt(seed.encode()),reservas=list(map(reserva,codes)))
     return seed,codes
 
 def segundo(request):
@@ -57,7 +63,7 @@ def segundo(request):
                     valido=next((x for x in [slot,slot-1,slot+1] if x>f.ultimo and secrets.compare_digest(totp.at(x*30).encode(),code.encode())),None)
                 except InvalidToken:
                     auditar(u,'Error de descifrado MFA')
-                recovery=digest(code)
+                recovery=reserva(code)
                 match_reserva=next((x for x in f.reservas if secrets.compare_digest(x,recovery)),None)
                 if valido is not None or match_reserva is not None:
                     if valido is not None:f.ultimo=valido
@@ -65,6 +71,7 @@ def segundo(request):
                     f.save()
                     request.session.cycle_key()
                     request.session['factor']=str(f.version)
+                    request.session.set_expiry(3600)
                     auditar(u,'TOTP válido' if valido is not None else 'Reserva consumida')
                     return redirect('/rectoria/')
             auditar(u,'Segundo factor rechazado')

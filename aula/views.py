@@ -57,6 +57,8 @@ class Acceso(AuthenticationForm):
     def clean_username(self): return self.cleaned_data['username'].lower()
 
 def disponibilidad(e):
+    if not e.meet:
+        e.sala=False
     if e.fase!='activo':
         e.sala=e.evaluacion=False
     if e.fase in ('lectura','cerrado'):
