@@ -86,7 +86,7 @@ def resumen(request):
     for k,c in CASOS.items():
         a=Avance.objects.filter(laboratorio__codigo=k,version=c['version'])
         labs.append((k,a.count(),a.filter(paso=len(c['preguntas'])).count()))
-    return render(request,'resumen.html',dict(total=qs.count(),confirmadas=confirmadas.count(),
+    return render(request,'resumen.html',dict(evento=Evento.objects.get(pk=1),total=qs.count(),confirmadas=confirmadas.count(),
         paises=qs.values('pais').annotate(n=Count('pk')).order_by('pais'),labs=labs,
         activos=confirmadas.filter(usuario__last_login__gte=now()-timedelta(minutes=15)).count(),
         asistencia=qs.filter(asistencia=True).count(),elegibles=confirmadas.filter(asistencia=True).count(),

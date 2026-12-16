@@ -146,4 +146,4 @@ def examen(request):
 
 def verificar(request,codigo):
     c=get_object_or_404(Certificado,verificacion=codigo)
-    return HttpResponse('Revocado' if c.revocado else 'Participación vigente · AADS · 20/12/2026 · '+str(c.pk),content_type='text/plain')
+    return render(request,'validar.html',{'certificado':c})

@@ -70,3 +70,7 @@ progress{display:block;width:100%;height:10px}
 blockquote{margin:14px 0;border-left:3px solid #87b1cc;padding:14px;background:#232a30}
 blockquote:has([aria-pressed=true]){border-color:#ff99b2}
 [data-mode][aria-pressed=true]{color:white;background:#a42e4d}
+
+.diploma{padding:8%;border-top:10px solid var(--red);text-align:center}
+.diploma h2{color:var(--red);margin:36px auto}
+@media print{header,.skip,#print,#aviso,#instrucciones,#cambio,.notice{display:none}.diploma,.diploma *{background:white;color:#29252a}.diploma{break-inside:avoid}}

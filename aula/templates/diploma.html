@@ -1,1 +1,9 @@
-<details><summary>Mi inscripción · {{registro.nombre}}</summary>{{registro.codigo}} · {{registro.estado}}{% if registro.certificado and not registro.certificado.revocado %}<h2>Certificado de participación · AADS</h2>{{registro.certificado.nombre}} participó en Hacking Ético en la Era de la Inteligencia Artificial · 20 de diciembre de 2026 · Alessandro Barrios. N.º {{registro.certificado.pk}} · <a href="/validar/{{registro.certificado.verificacion}}/">{{registro.certificado.verificacion}}</a>{% endif %}</details>
+{% with c=registro.certificado %}
+{% if c and not c.revocado %}<section class="box diploma"><small>AADS · Academy of Applied Digital Sciences</small>
+<h1>Certificado de participación</h1>Se reconoce la participación de
+<h2>{{c.nombre}}</h2>en la Masterclass virtual
+<h3>Hacking ético en la era de la inteligencia artificial</h3>
+<p>20 de diciembre de 2026 · Alessandro Barrios</p><hr>
+<a href="/validar/{{c.verificacion}}/">Verificar · {{c.verificacion}}</a></section><p><button id="print">Imprimir certificado</button></p>
+{% elif c %}<h1>Certificado revocado</h1>{% else %}<h1>Certificado pendiente</h1>La emisión gratuita requiere revisión de asistencia por rectoría.{% endif %}
+{% endwith %}
