@@ -1,0 +1,301 @@
+"""Prueba prolongada (soak test) representativa de una Masterclass AADS Events.
+
+Simula 30 participantes sintéticos con actividad intermitente + 1 instructor en rectoría
+durante 45 segundos continuos (ciclo comprimido de una sesión de 3 horas):
+- Polling periódico (/estado/)
+- Apertura de laboratorios (LAB-001, LAB-003, LAB-005)
+- Guardado de progreso con reintentos y validaciones
+- Pausas de inactividad y recuperación de conexión/sesión
+- Control del instructor (aviso en vivo, pausa/reapertura de lab, /control/)
+- Drenaje periódico del outbox de correos (procesar_outbox)
+"""
+import concurrent.futures
+import http.cookiejar
+import json
+import math
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import psutil
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'portal.settings')
+
+import django
+django.setup()
+
+import pyotp
+from django.contrib.auth.models import User
+from django.db import connection, connections
+from aula.models import CorreoSaliente, Evento, Inscripcion, Laboratorio, Limite
+from aula.seguridad import configurar, procesar_outbox
+
+CSRF_RE = re.compile(r'name="csrfmiddlewaretoken" value="([^"]+)"')
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def pct(vals, q):
+    if not vals:
+        return 0.0
+    s = sorted(vals)
+    idx = max(0, min(len(s) - 1, math.ceil(len(s) * q) - 1))
+    return round(s[idx], 1)
+
+
+def pg_stats():
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT count(*), count(*) FILTER (WHERE state='active') "
+            "FROM pg_stat_activity WHERE datname = current_database();"
+        )
+        return cur.fetchone()
+
+
+def run_soak(duration_s=45, n_users=30, out_json=None):
+    Limite.objects.all().delete()
+    pw = 'ClaveSoakMasterclass2026!'
+    users = []
+    for i in range(n_users):
+        em = f'soak_{i}_{secrets.token_hex(3)}@example.invalid'
+        u = User.objects.create_user(em, em, pw)
+        Inscripcion.objects.create(
+            usuario=u, nombre=f'Participante Soak {i}', correo=em,
+            pais='Nicaragua', experiencia='Inicial', estado='Confirmada', franja='adulto',
+        )
+        users.append((i, em, pw))
+
+    admin_user = f'instructor_{secrets.token_hex(3)}'
+    admin = User.objects.create_superuser(admin_user, 'inst@example.invalid', pw)
+    seed, _ = configurar(admin)
+
+    py = sys.executable
+    env = os.environ.copy()
+    env['AADS_TRUSTED_PROXIES'] = '127.0.0.1/32'
+    env['AADS_TRUSTED_PROXY_HOPS'] = '1'
+    env['AADS_EMAIL_DISPATCH_MODE'] = 'outbox'
+
+    port = 8898
+    base = f'http://127.0.0.1:{port}'
+    proc = subprocess.Popen(
+        [py, '-m', 'waitress', f'--listen=127.0.0.1:{port}', '--threads=4', 'portal.wsgi:application'],
+        env=env, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+    )
+    ready = False
+    for _ in range(40):
+        try:
+            if urllib.request.urlopen(base + '/', timeout=2).status == 200:
+                ready = True
+                break
+        except Exception:
+            time.sleep(0.2)
+    if not ready:
+        err = proc.stderr.read().decode(errors='ignore')
+        proc.terminate()
+        raise RuntimeError(f'Waitress no inició: {err}')
+
+    p_srv = psutil.Process(proc.pid)
+    peak_rss_mb = 0.0
+    max_pg_total = 0
+    max_pg_active = 0
+    stop_at = time.perf_counter() + duration_s
+
+    def make_opener():
+        cj = http.cookiejar.CookieJar()
+        return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj), NoRedirect())
+
+    def http_call(op, ip, method, path, data=None):
+        hdr = {'X-Forwarded-For': ip, 'User-Agent': 'AADS-Soak/1.0'}
+        body = urllib.parse.urlencode(data).encode() if data else None
+        if data:
+            hdr['Content-Type'] = 'application/x-www-form-urlencoded'
+        t0 = time.perf_counter()
+        try:
+            with op.open(urllib.request.Request(base + path, data=body, headers=hdr, method=method), timeout=20) as r:
+                st, txt = r.status, r.read().decode(errors='ignore')
+        except urllib.error.HTTPError as e:
+            st, txt = e.code, e.read().decode(errors='ignore')
+        except Exception as e:
+            st, txt = -1, str(e)
+        return st, txt, (time.perf_counter() - t0) * 1000.0
+
+    def student_worker(item):
+        idx, em, p = item
+        ip = f'198.51.100.{(idx % 180) + 10}'
+        op = make_opener()
+        samples = []
+
+        # Login escalonado al inicio
+        time.sleep((idx % 10) * 0.15)
+        st, html, dt = http_call(op, ip, 'GET', '/')
+        m = CSRF_RE.search(html)
+        csrf = m.group(1) if m else ''
+        st, _, dt = http_call(op, ip, 'POST', '/', {'csrfmiddlewaretoken': csrf, 'username': em, 'password': p})
+        samples.append(('login', dt, st == 302, st))
+        if st != 302:
+            return samples
+
+        labs = ['LAB-001', 'LAB-003', 'LAB-005']
+        step_by_lab = {k: 0 for k in labs}
+        cycle = 0
+
+        while time.perf_counter() < stop_at:
+            cycle += 1
+            # Pausa de inactividad realista entre ciclos
+            if cycle % 4 == 0:
+                time.sleep(2.5)
+                if time.perf_counter() >= stop_at:
+                    break
+
+            # Polling /estado/
+            st, _, dt = http_call(op, ip, 'GET', '/estado/')
+            samples.append(('polling', dt, st == 200, st))
+
+            # Abrir laboratorio
+            lab = labs[cycle % len(labs)]
+            st, html, dt = http_call(op, ip, 'GET', f'/?lab={lab}')
+            # Puede devolver 302 si el instructor pausó momentáneamente el lab
+            samples.append(('nav_lab', dt, st in (200, 302), st))
+
+            if st == 200 and step_by_lab[lab] == 0:
+                m = CSRF_RE.search(html)
+                if m:
+                    st2, _, dt2 = http_call(op, ip, 'POST', f'/?lab={lab}', {
+                        'csrfmiddlewaretoken': m.group(1),
+                        'paso': '0', 'opcion': '1', 'fuente': '1',
+                        'razon': f'Justificación soak ciclo {cycle} usuario {idx}',
+                    })
+                    samples.append(('guardar', dt2, st2 in (302, 409), st2))
+                    if st2 == 302:
+                        step_by_lab[lab] = 1
+
+            # Simular recuperación de sesión (re-login de un subconjunto)
+            if cycle == 3 and idx % 6 == 0:
+                op = make_opener()
+                _, html_r, _ = http_call(op, ip, 'GET', '/')
+                mr = CSRF_RE.search(html_r)
+                if mr:
+                    st_r, _, dt_r = http_call(op, ip, 'POST', '/', {
+                        'csrfmiddlewaretoken': mr.group(1), 'username': em, 'password': p,
+                    })
+                    samples.append(('recuperacion_sesion', dt_r, st_r == 302, st_r))
+
+            time.sleep(1.2)
+        return samples
+
+    def instructor_worker():
+        ip = '198.51.100.250'
+        op = make_opener()
+        samples = []
+        # Login en /rectoria/login/ + MFA en /factor/
+        _, html, _ = http_call(op, ip, 'GET', '/rectoria/login/')
+        m = CSRF_RE.search(html)
+        csrf = m.group(1) if m else ''
+        st, _, dt = http_call(op, ip, 'POST', '/rectoria/login/', {
+            'csrfmiddlewaretoken': csrf, 'username': admin_user, 'password': pw, 'next': '/control/',
+        })
+        samples.append(('admin_login', dt, st == 302, st))
+        _, html, _ = http_call(op, ip, 'GET', '/factor/')
+        m = CSRF_RE.search(html)
+        csrf = m.group(1) if m else ''
+        st, _, dt = http_call(op, ip, 'POST', '/factor/', {
+            'csrfmiddlewaretoken': csrf, 'codigo': pyotp.TOTP(seed).now(),
+        })
+        samples.append(('admin_mfa', dt, st == 302, st))
+
+        tick = 0
+        while time.perf_counter() < stop_at:
+            tick += 1
+            st, _, dt = http_call(op, ip, 'GET', '/control/')
+            samples.append(('admin_control', dt, st == 200, st))
+            if tick == 3:
+                Evento.objects.filter(pk=1).update(aviso='Aviso de prueba en soak test')
+            elif tick == 5:
+                Laboratorio.objects.filter(codigo='LAB-005').update(publicado=False)
+            elif tick == 7:
+                Laboratorio.objects.filter(codigo='LAB-005').update(publicado=True)
+            procesar_outbox(limite_lote=20)
+            time.sleep(3.0)
+        connections.close_all()
+        return samples
+
+    cpu_start = p_srv.cpu_times().user + p_srv.cpu_times().system
+    t0 = time.perf_counter()
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=n_users + 1) as pool:
+            futs = [pool.submit(student_worker, u) for u in users]
+            futs.append(pool.submit(instructor_worker))
+            while not all(f.done() for f in futs):
+                try:
+                    rss = p_srv.memory_info().rss / 1e6
+                    peak_rss_mb = max(peak_rss_mb, rss)
+                    tot, act = pg_stats()
+                    max_pg_total = max(max_pg_total, tot)
+                    max_pg_active = max(max_pg_active, act)
+                except Exception:
+                    pass
+                time.sleep(0.25)
+            all_samples = sum((f.result() for f in futs), [])
+    finally:
+        wall = time.perf_counter() - t0
+        cpu_end = p_srv.cpu_times().user + p_srv.cpu_times().system if p_srv.is_running() else cpu_start
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+    cpu_s = round(cpu_end - cpu_start, 2)
+    cpu_pct = round((cpu_s / wall) * 100.0, 1) if wall > 0 else 0.0
+    ops = {}
+    for k in sorted(set(s[0] for s in all_samples)):
+        g = [s for s in all_samples if s[0] == k]
+        lat = [s[1] for s in g]
+        ops[k] = {
+            'n': len(g),
+            'err': sum(1 for s in g if not s[2]),
+            'p50': pct(lat, 0.50),
+            'p95': pct(lat, 0.95),
+            'p99': pct(lat, 0.99),
+        }
+
+    report = {
+        'duration_s': round(wall, 2),
+        'users': n_users,
+        'instructor': 1,
+        'total_requests': len(all_samples),
+        'rps': round(len(all_samples) / wall, 2) if wall > 0 else 0,
+        'errors_total': sum(1 for s in all_samples if not s[2]),
+        'err_429': sum(1 for s in all_samples if s[3] == 429),
+        'err_5xx': sum(1 for s in all_samples if s[3] >= 500 or s[3] < 0),
+        'peak_rss_mb': round(peak_rss_mb, 1),
+        'cpu_s': cpu_s,
+        'cpu_pct': cpu_pct,
+        'pg_conns_max': max_pg_total,
+        'pg_active_max': max_pg_active,
+        'outbox_pending_end': CorreoSaliente.objects.filter(estado='Pendiente').count(),
+        'ops': ops,
+    }
+    if out_json:
+        Path(out_json).write_text(json.dumps(report, indent=2), encoding='utf-8')
+    print(json.dumps(report, indent=2))
+    connections.close_all()
+
+
+if __name__ == '__main__':
+    dur = int(sys.argv[1]) if len(sys.argv) > 1 else 45
+    usr = int(sys.argv[2]) if len(sys.argv) > 2 else 30
+    out = sys.argv[3] if len(sys.argv) > 3 else None
+    run_soak(dur, usr, out)

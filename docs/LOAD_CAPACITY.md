@@ -1,37 +1,46 @@
-# Certificación de Capacidad y Carga Progresiva — AADS Events (Fase 1.2)
+# Certificación de Capacidad y Carga — AADS Events (Fase 1.3)
 
 - **Fecha**: 15/12/2026
-- **Servidor probado**: `waitress --threads=4` + PostgreSQL 15.20 (`CONN_MAX_AGE=60`, `CONN_HEALTH_CHECKS=True`) en 2 vCPU / 7.8 GiB RAM.
-- **Metodología**: Clientes HTTP reales (`urllib` con cookies, CSRF y cabecera `X-Forwarded-For`), ejecutando en paralelo el flujo completo: portada → inscripción (`alta`) → confirmación (`verificar`) → login → navegación autenticada (`nav_inicio`, `nav_lab`) → polling (`/estado/`) → guardado de progreso (`guardar`) → polling.
+- **Entorno medido**: Linux x86_64, **2 vCPU, 7.8 GiB RAM**, Python 3.11.2, Django 5.2.20, PostgreSQL 15.20 local.
+- **Reproducibilidad**: Scripts en `scripts/bench_capacity.py` y `scripts/bench_soak.py`; resultados crudos JSON y freeze de dependencias en `benchmarks/` (`wsgi_compare_3ddabd5.json`, `progressive_3ddabd5.json`, `soak_fase1_3.json`, `environment_freeze.txt`).
+- **Advertencia de extrapolación**: Estas cifras corresponden a **2 vCPU y 7.8 GiB RAM** con PostgreSQL local. **No se extrapolan directamente** a instancias de 0.5 vCPU / 512 MB RAM ni a entornos con latencia de red TLS hacia Neon PostgreSQL.
 
-## 1. Carga progresiva con ráfaga completa (inscripción + verificación + login + aula simultáneos)
+## 1. Carga progresiva en ráfaga (`3ddabd5`, `waitress --threads=4`)
 
-| Usuarios concurrentes | Wall (s) | Sol. totales | Throughput (req/s) | Errores (429/5xx) | RSS (MB) | CPU (%) | PG activas máx | `alta` p95 (obj <3000) | `login` p95 (obj <2000) | `nav_lab` p95 (obj <1000) | `guardar` p95 (obj <500) | `polling` p95 | Integridad (altas/intentos) |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **1** | 0.42 | 11 | 26.16 | 0 (0/0) | 59.7 | 107.0 | 1 | **179.7 ms** ✅ | **127.2 ms** ✅ | **8.1 ms** ✅ | **12.7 ms** ✅ | 5.6 ms | 1 / 1 (0 pérdida) |
-| **5** | 1.30 | 55 | 42.15 | 0 (0/0) | 60.5 | 154.8 | 2 | **779.3 ms** ✅ | **467.9 ms** ✅ | **70.4 ms** ✅ | **71.7 ms** ✅ | 63.3 ms | 5 / 5 (0 pérdida) |
-| **10** | 2.58 | 110 | 42.69 | 0 (0/0) | 61.1 | 160.3 | 2 | **1367.3 ms** ✅ | **954.6 ms** ✅ | **181.2 ms** ✅ | **224.6 ms** ✅ | 151.1 ms | 10 / 10 (0 pérdida) |
-| **25** | 6.61 | 275 | 41.58 | 0 (0/0) | 61.9 | 158.6 | 3 | **2655.1 ms** ✅ | **2359.1 ms** ⚠️ | **447.8 ms** ✅ | **210.3 ms** ✅ | 249.9 ms | 25 / 25 (0 pérdida) |
-| **50** | 13.52 | 550 | 40.69 | 0 (0/0) | 62.3 | 158.4 | 3 | **4962.8 ms** ❌ | **4749.5 ms** ❌ | **825.8 ms** ✅ | **594.4 ms** ⚠️ | 570.0 ms | 50 / 50 (0 pérdida) |
+| Usuarios concurrentes | Wall (s) | Sol. totales | Req/s | Errores (429/5xx) | CPU (%) | PG activas máx | `alta` p95 | `login` p95 | `nav_lab` p95 | `guardar` p95 | `polling` p95 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **1** | 0.42 | 11 | 26.16 | 0 (0/0) | 107.0 | 1 | 179.7 ms | 127.2 ms | 8.1 ms | 12.7 ms | 5.6 ms |
+| **5** | 1.30 | 55 | 42.15 | 0 (0/0) | 154.8 | 2 | 779.3 ms | 467.9 ms | 70.4 ms | 71.7 ms | 63.3 ms |
+| **10** | 2.58 | 110 | 42.69 | 0 (0/0) | 160.3 | 2 | 1367.3 ms | 954.6 ms | 181.2 ms | 224.6 ms | 151.1 ms |
+| **25** | 6.61 | 275 | 41.58 | 0 (0/0) | 158.6 | 3 | 2655.1 ms | 2359.1 ms | 447.8 ms | 210.3 ms | 249.9 ms |
+| **50** | 13.52 | 550 | 40.69 | 0 (0/0) | 158.4 | 3 | 4962.8 ms | 4749.5 ms | 825.8 ms | 594.4 ms | 570.0 ms |
 
-### Detalle de percentiles en etapa de 50 usuarios concurrentes (ráfaga completa)
-- `alta`: p50 = 2661.3 ms, p95 = 4962.8 ms, p99 = 4979.4 ms (0 errores)
-- `verificar`: p50 = 115.4 ms, p95 = 2689.9 ms, p99 = 3208.9 ms (0 errores)
-- `login`: p50 = 2918.4 ms, p95 = 4749.5 ms, p99 = 4868.1 ms (0 errores)
-- `nav_lab`: p50 = 422.1 ms, p95 = 825.8 ms, p99 = 921.2 ms (0 errores)
-- `guardar`: p50 = 384.6 ms, p95 = 594.4 ms, p99 = 616.3 ms (0 errores)
-- `polling` (100 req): p50 = 372.2 ms, p95 = 570.0 ms, p99 = 575.1 ms (0 errores)
+*Nota*: No se avanzó a 100 ni 200 usuarios concurrentes en ráfaga porque en 50 usuarios simultáneos con inscripción + login Argon2id en el mismo segundo se superan los umbrales de 3 s (`alta`) y 2 s (`login`).
 
-**Decisión de parada antes de 100 y 200**: Conforme a los criterios de la Fase 1.2, **no se escaló a 100 ni 200 usuarios concurrentes en ráfaga** porque en 50 usuarios simultáneos con inscripción + login Argon2id en el mismo segundo la CPU de 2 núcleos se satura (~158%) y `alta_p95` / `login_p95` superan los umbrales de 3 s y 2 s.
+## 2. Prueba prolongada representativa de Masterclass (Fase 1.3 — `benchmarks/soak_fase1_3.json`)
 
-## 2. Escenario realista de clase en vivo (50 usuarios autenticados simultáneos, inscripción anticipada)
+Simulación continua de **47.64 s** con **30 participantes sintéticos** (actividad intermitente, pausas de inactividad de 2.5 s, polling, apertura de los 3 laboratorios, guardado y recuperación de sesión) + **1 instructor** autenticado con MFA ejecutando `/control/`, avisos en vivo, pausa/reapertura de `LAB-005` y drenaje del outbox de correos:
 
-Con 50 participantes preinscritos y autenticados activando `LAB-001`, enviando polling y guardando progreso al mismo tiempo (200 peticiones HTTP simultáneas):
-- **Tiempo pared**: 1.38 s | **Throughput**: 144.6 req/s | **Errores**: 0 (0 HTTP 429, 0 HTTP 5xx)
-- `nav_lab`: p50 = 199.4 ms | **p95 = 454.4 ms** (< 1000 ms ✅) | p99 = 468.1 ms
-- `guardar`: p50 = 339.7 ms | **p95 = 427.3 ms** (< 500 ms ✅) | p99 = 444.1 ms
-- `polling`: p50 = 343.0 ms | **p95 = 468.4 ms** | p99 = 478.9 ms
+- **Solicitudes totales**: 1,522 (`31.95 req/s`) | **Errores**: **0** (0 HTTP 429, 0 HTTP 5xx).
+- **Pico real de memoria RSS del servidor (`waitress --threads=4`)**: **479.8 MB** (62 MB base + hasta 4 hashes Argon2id concurrentes × ~100 MiB transitorios cada uno).
+- **CPU promedio**: **28.7%** (13.67 s de CPU en 47.64 s de reloj).
+- **Conexiones PostgreSQL**: máx. 6 totales, máx. **2 activas**.
+- **Outbox pendiente al cierre**: **0**.
 
-## 3. Capacidad acreditada y veredicto
-- **Veredicto**: **GO CONDICIONAL** (hasta **50 participantes simultáneos en clase** con preinscripción anticipada y acceso escalonado de 10–15 min antes del inicio, o hasta **15–20 registros/logins simultáneos por segundo** en 2 vCPU).
-- **Condición obligatoria**: Repetir la prueba progresiva contra el entorno real de staging (TLS + latencia de red hacia Neon PostgreSQL + CPU real contratada) antes de anunciar cupos superiores a 50 participantes.
+| Operación | Solicitudes | Errores | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---:|---:|---:|---:|---:|
+| `polling` (`/estado/`) | 690 | 0 | 4.0 | 73.1 | 1189.5 |
+| `nav_lab` (`/?lab=...`) | 690 | 0 | 6.2 | 99.8 | 1071.2 |
+| `guardar` (`POST /?lab=...`) | 90 | 0 | 81.0 | 267.9 | 1194.2 |
+| `recuperacion_sesion` | 5 | 0 | 151.5 | 178.3 | 178.3 |
+| `admin_control` (`/control/`) | 15 | 0 | 11.2 | 622.1 | 622.1 |
+| `login` (30 escalonados) | 30 | 0 | 960.9 | 2120.1 | 2146.1 |
+
+### Hallazgo crítico de memoria (Argon2id)
+El muestreo continuo durante el soak test demostró que `waitress --threads=4` alcanza **479.8 MB RSS pico** durante picos de autenticación Argon2id (frente a ~62 MB en reposo). Por ello, en cualquier instancia persistente de 512 MB RAM **no deben usarse 4 hilos concurrentes** (riesgo real de OOM kill; reducir a `--threads=2` o escalar RAM ≥ 1 GB). En entornos serverless con 1 solicitud por instancia (p. ej. Vercel Python Functions con 1024+ MB), los buffers de Argon2id no se apilan en paralelo dentro del mismo proceso.
+
+## 3. Criterio de capacidad final para el domingo 20/12/2026 (2:00 p. m., Nicaragua, 3 horas)
+La capacidad anunciada al público deberá ser estrictamente el **menor valor** entre:
+1. **Capacidad verificada de AADS Events en staging real** (actualmente acreditada localmente en 2 vCPU hasta 30–50 participantes con preinscripción y acceso escalonado; **sin acreditar aún en staging externo**).
+2. **Capacidad audiovisual confirmada** de la edición real de Google Meet disponible (cuentas personales gratuitas limitan llamadas grupales a 60 minutos).
+3. **Capacidad operativa del instructor** para atender consultas en vivo durante 3 horas.

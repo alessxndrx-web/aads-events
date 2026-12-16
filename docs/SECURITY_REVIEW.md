@@ -1,16 +1,25 @@
-# Revisión Defensiva — AADS Events (Fase 1.2)
+# Revisión Defensiva y Concurrencia — AADS Events (Fase 1.3)
 
 - **Fecha**: 15/12/2026
-- **Commit base auditado**: `6a23f1f` + correcciones P0 de Fase 1.2.
+- **Pruebas ejecutadas**: **30/30 OK en PostgreSQL 15.20** (incluye 6 pruebas de concurrencia paralela real en `aula/tests_concurrencia.py` con conexiones independientes) y **24/24 OK en SQLite** (6 exclusivas de PostgreSQL omitidas).
 
-## 1. Controles verificados (SQLite y PostgreSQL 15.20)
-- **Registro y verificación de correo**: Estados `Pendiente`/`Confirmada`/`Suspendida`/`Cancelada`; tokens firmados de un solo uso con expiración de 30 minutos entregados en fragmento `#`; reenvío limitado a 3 intentos cada 15 minutos con invalidación del nonce previo; restricción provisional a mayores de 18 años (`franja='adulto'`).
-- **MFA administrativo**: TOTP RFC 6238 (`PyOTP`), semilla cifrada con Fernet (`MFA_KEY` obligatoria en `LIVE`), 8 códigos de recuperación almacenados como HMAC-SHA256 comparados en tiempo constante, prevención de reutilización de TOTP (`ultimo`) y códigos de reserva, invalidación inmediata de sesiones al rotar o revocar (`version`), protección de `/rectoria/*` y `/control/`, y auditoría en `django_admin_log`.
-- **Rate limiting compartido y granular**: Implementado con `INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING` atómico en PostgreSQL/SQLite; granularidad por operación y clave (`alta`, `login`, `verificar` por token, `clave` por `uidb64`, `rectoria_login` separado de `rectoria_admin`); extracción segura de IP detrás de proxy (`TRUST_PROXY` + `TRUSTED_PROXY_HOPS`); polling `/estado/` limitado en memoria sin escrituras a BD.
-- **Protección de contraseñas y sesiones**: `Argon2PasswordHasher` intacto (sin reducción criptográfica), hash fuera de la transacción de registro, `IntegrityError` manejado sin fugar existencia de cuentas, sesiones en servidor de 4 horas, `cycle_key()` al aprobar MFA, cookies `Secure` en producción, CSRF y CSP restrictiva.
+## 1. Controles de seguridad endurecidos en Fase 1.3
+- **Confianza estricta en proxies (`aula/middleware.py`, `portal/settings.py`)**:
+  - `AADS_TRUSTED_PROXIES` es vacío por defecto: **nunca se confía automáticamente en `X-Forwarded-For` por el solo hecho de que `LIVE=True`**.
+  - Solo se lee `X-Forwarded-For` si `REMOTE_ADDR` pertenece a un CIDR listado en `TRUSTED_PROXY_NETS`.
+  - Se valida cada dirección con `ipaddress.ip_address`: ante cabeceras malformadas o inválidas se descarta la cabecera y se usa `REMOTE_ADDR`.
+  - Se respeta `TRUSTED_PROXY_HOPS` (de derecha a izquierda), neutralizando IPs inyectadas a la izquierda por el cliente.
+  - `SECURE_PROXY_SSL_HEADER` (`X-Forwarded-Proto`) solo se activa en `LIVE` cuando existe un proxy confiable configurado (`TRUSTED_PROXY_NETS` o `AADS_TRUST_PROXY_SSL=1`).
+- **Concurrencia paralela real certificada en PostgreSQL (`aula/tests_concurrencia.py`)**:
+  - 8 registros paralelos del mismo correo → exactamente 1 alta, 0 duplicados, 0 usuarios huérfanos.
+  - 10 registros paralelos de correos distintos → 10 altas limpias, `User == Inscripcion`.
+  - 12 confirmaciones paralelas en IP compartida → 12/12 `302` (0 HTTP 429); 8 hilos sobre el mismo token → exactamente 1 `302`.
+  - 20 hilos paralelos contra `limite()` con cupo 5 → exactamente 5 `True` y 15 `False`.
+  - 3 reenvíos paralelos al mismo correo → exactamente 1 `CorreoSaliente` `Pendiente` (alineado a `Inscripcion.nonce`) y 2 `Obsoleto`.
+  - 8 guardados simultáneos del mismo paso de laboratorio → exactamente 1 `302` y 7 `409`, `Avance.paso == 1`, `Intento == 1`.
+  - 6 envíos paralelos del mismo código TOTP y 6 del mismo código de reserva MFA → exactamente 1 `302` en cada caso.
 
 ## 2. Bloqueos remanentes
-- **P0 — SMTP real**: Verificar entrega, TLS 587 y registros SPF/DKIM/DMARC con un buzón autorizado en staging.
-- **P0 — Staging HTTPS y proxy**: Confirmar en infraestructura real que el proxy sobrescribe `X-Forwarded-Proto` y `X-Forwarded-For` según `TRUSTED_PROXY_HOPS`.
-- **P0 — Privacidad y menores**: Aprobar política institucional definitiva de privacidad, conservación (`RETENTION_DAYS=90`) y consentimiento de menores.
-- **P1 — Privilegios mínimos**: Revisar trazas de correo/recuperación en logs de staging y separar operadores de rectoría con privilegios mínimos.
+- **P0 — SMTP real**: Validación de transporte, SPF/DKIM/DMARC y recepción en buzón autorizado.
+- **P0 — Staging HTTPS y cabeceras reales de proxy**: Confirmar CIDR y saltos reales del proxy de Vercel/Render antes de activar `AADS_TRUSTED_PROXIES`.
+- **P0 — Privacidad y menores**: Aprobación institucional de política definitiva, consentimiento y retención (`RETENTION_DAYS=90`).

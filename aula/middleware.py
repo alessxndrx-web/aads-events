@@ -1,3 +1,4 @@
+import ipaddress
 from django.conf import settings
 from django.http import HttpResponse
 from django.contrib.auth import logout
@@ -12,15 +13,34 @@ class Proteccion:
         return response
 
 
+def _es_proxy_confiable(ip_obj):
+    nets=getattr(settings,'TRUSTED_PROXY_NETS',())
+    return any(ip_obj in net for net in nets)
+
+
 def _cliente_ip(r):
-    if getattr(settings,'TRUST_PROXY',False):
-        xff=r.META.get('HTTP_X_FORWARDED_FOR','')
-        if xff:
-            parts=[p.strip() for p in xff.split(',') if p.strip()]
-            if parts:
-                hops=max(1,int(getattr(settings,'TRUSTED_PROXY_HOPS',1)))
-                return parts[-hops] if len(parts)>=hops else parts[0]
-    return r.META.get('REMOTE_ADDR','')
+    raw_remote=(r.META.get('REMOTE_ADDR','') or '').strip()
+    try:
+        remote_ip=ipaddress.ip_address(raw_remote)
+    except ValueError:
+        return 'invalid'
+    if not _es_proxy_confiable(remote_ip):
+        return str(remote_ip)
+    xff=(r.META.get('HTTP_X_FORWARDED_FOR','') or '').strip()
+    if not xff:
+        return str(remote_ip)
+    parsed=[]
+    for part in xff.split(','):
+        token=part.strip()
+        if not token:
+            return str(remote_ip)
+        try:
+            parsed.append(ipaddress.ip_address(token))
+        except ValueError:
+            return str(remote_ip)
+    hops=max(1,int(getattr(settings,'TRUSTED_PROXY_HOPS',1)))
+    idx=len(parsed)-hops
+    return str(parsed[idx] if idx>=0 else parsed[0])
 
 
 def _operacion_y_clave(r,ip):
