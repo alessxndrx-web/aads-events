@@ -1,3 +1,11 @@
+## Ensayo de la Masterclass · domingo 20 dic 2026
+
+Antes de abrir, Alessandro y su respaldo deben comprobar sus factores por separado, verificar que /control/ exige MFA y probar la inscripción de un adulto autorizado. En Sala comprobar Meet, horarios, aviso, instrucciones y estado de evaluación. Mantener el enlace fuera de páginas públicas. Ensayar el cierre con una sesión de estudiante separada.
+
+14:00 Nicaragua, explicar privacidad, asistencia y uso de evidencias sintéticas. 14:20 SOC, 15:00 riesgo, 15:40 pausa, 15:50 revisión de IA, 16:30 evaluación, 16:50 cierre. Ajustar según avance. Verificar pausa, reapertura y reanudación desde el último paso. A las 17:00 cerrar sala y evaluación. Conciliar asistencia con el registro autorizado, emitir solo a confirmados presentes, probar verificación y revocar cualquier emisión errónea. Exportar solo a almacenamiento institucional autorizado.
+
+---
+
 # Rectoría · 7814477 y dddbc18
 
 1. Antes de la sesión distribuir en privado GUIA_OFFLINE.txt y enlace oficial. Confirmar sala de Meet y capacidad. Revisar lista en /rectoria/ con cuenta de rector. Abrir /control/ para ver métricas. Actividad reciente significa último inicio en 15 minutos, no conexión simultánea.

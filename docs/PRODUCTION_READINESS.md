@@ -1,3 +1,13 @@
+## Dictamen Astra · 15 dic 2026 · NO-GO para publicación
+
+Base de código disponible para ensayo privado aislado. La búsqueda por AADS no devolvió proyectos dedicados en Neon o Vercel. No se crearon recursos ni se conectó Festival o Core. No hay URL de staging certificada. Confirmar proyecto, aislamiento, protección de preview, variables por entorno, migraciones y estáticos WhiteNoise. Verificar host y proxies de confianza frente a la red real. No habilitar cabeceras de proxy sin saneamiento en origen. Validar TLS PostgreSQL y secreto MFA independiente.
+
+El vercel.json heredado solo dirige tráfico al WSGI. No acredita que exista un consumidor. En host persistente ejecutar python manage.py procesar_correos --bucle supervisado. En funciones usar un ejecutor programado autenticado y privado para lotes, con exclusión y alertas de retraso. No depender de hilos tras responder. El modo sync intenta la primera entrega, los reintentos también necesitan consumidor. Verificar SMTP, buzón autorizado, SPF/DKIM, recuperación y expiración de enlaces antes de aceptar inscripciones.
+
+Condiciones pendientes: privacidad, tratamiento de menores (mantener restringido), modelo de certificado, copia de seguridad y restauración del proveedor, segundo administrador con MFA, Meet confirmado para tres horas, aforo, carga sostenida, prueba integral y autorización expresa de Alessandro. No activar publicación automática al integrar. Ver ASTRA_FRONTEND_HANDOVER.md. Los informes posteriores a este encabezado son antecedentes del proveedor.
+
+---
+
 # Verificación de Ingeniería, QA Adversarial y Veredictos — AADS Events (Fase 1.4)
 
 - **Fecha**: 15/12/2026

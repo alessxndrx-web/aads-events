@@ -1,0 +1,23 @@
+{
+  "status": "OK",
+  "encoding": "UTF8",
+  "migrations": 23,
+  "mfa_fernet_totp_verified": true,
+  "outbox_pending_verified": 1,
+  "table_counts": {
+    "User": 6,
+    "Evento": 1,
+    "Laboratorio": 3,
+    "Inscripcion": 5,
+    "Avance": 3,
+    "Intento": 3,
+    "Resultado": 1,
+    "Certificado": 2,
+    "Incidencia": 1,
+    "Solicitud": 1,
+    "Factor": 1,
+    "Limite": 1,
+    "CorreoSaliente": 1,
+    "LogEntry": 1
+  }
+}

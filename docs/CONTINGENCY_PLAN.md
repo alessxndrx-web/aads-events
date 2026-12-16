@@ -1,3 +1,11 @@
+## Contingencia · 20 dic 2026
+
+Antes del evento conservar la guía estática docs/CLASE_SIN_CONEXION.html en el equipo docente y entregar la guía /guia/ por un canal aprobado. Si falla Events, continuar en el Meet validado y anunciar el cambio en el canal de inscripción. Si falla Meet, usar solo una sala alternativa previamente aprobada o reprogramar. No publicar enlaces de acceso ni listas de alumnos.
+
+Registrar asistencia de forma privada con código de registro, hora de ingreso y validación del instructor. Recoger respuestas al restablecer el servicio. Si falla el correo, detener nuevas altas y revisar la cola sin revelar enlaces. No confirmar manualmente identidades. Conciliar duplicados y asistencia antes de emitir certificados.
+
+---
+
 # Operación sin plataforma · 936da37
 
 Preparar copias de GUIA_OFFLINE.txt en PC y móvil y facilitar la URL de Meet por canal privado independiente. Confirmar recepción antes del evento. Tener copia privada de lista mínima y un responsable de incidencias.
