@@ -73,7 +73,7 @@ def _drain(request, variable):
     auth = request.headers.get('Authorization','')
     if len(key)<32 or not secrets.compare_digest(auth.encode(), ('Bearer '+key).encode()):
         return HttpResponse(status=403)
-    if settings.STAGING and settings.EMAIL_BACKEND=='aula.delivery.RestrictedBackend':
+    if settings.LIVE and settings.EMAIL_BACKEND=='aula.delivery.RestrictedBackend':
         return JsonResponse({'status':'transport-disabled'},status=503)
     result = procesar_outbox(limite_lote=3)
     result['pending'] = CorreoSaliente.objects.filter(estado='Pendiente').count()

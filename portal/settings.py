@@ -146,11 +146,13 @@ def _parse_proxy_nets(raw):
     return tuple(nets)
 
 TEST_MAILBOX=os.getenv('AADS_TEST_MAILBOX','').strip().lower()
-STAGING=os.getenv('AADS_ENV')=='staging'
-LIVE=STAGING or os.getenv('AADS_ENV')=='production'
+from .profile import validate
+PROFILE=validate(os.environ)
+PRODUCTION=PROFILE=='production'
+STAGING=PROFILE=='staging'
+LIVE=PRODUCTION or STAGING
+MAIL_CLOSED=PRODUCTION and os.environ['AADS_MAIL']=='closed'
 VERCEL=os.getenv('VERCEL')=='1'
-if VERCEL and (not STAGING or os.getenv('VERCEL_ENV')!='preview'):
-    raise RuntimeError('Solo preview privada autorizada')
 if LIVE:
     import certifi
     os.environ.setdefault('PGSSLROOTCERT',certifi.where())
@@ -174,7 +176,7 @@ if os.getenv('PGDATABASE'):
       OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer',**({'sslrootcert':os.environ['PGSSLROOTCERT']} if LIVE else {})})}
 if LIVE:
     if not os.getenv('PGDATABASE') or len(SECRET_KEY)<50: raise RuntimeError('Revisar PostgreSQL y secreto')
-    ALLOWED_HOSTS=[os.environ['VERCEL_URL']] if VERCEL else [
+    ALLOWED_HOSTS=[os.environ['VERCEL_URL']] if VERCEL and STAGING else [
         h.strip() for h in os.environ['AADS_HOST'].split(',') if h.strip()]
     if not ALLOWED_HOSTS or any(h.startswith('.') or '*' in h for h in ALLOWED_HOSTS):
         raise RuntimeError('Se requieren hosts explícitos')
@@ -187,7 +189,10 @@ if LIVE:
     if VERCEL or os.getenv('AADS_TRUST_PROXY_SSL')=='1':
         SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO','https')
     SECURE_HSTS_SECONDS=3600
-    if STAGING:
+    if MAIL_CLOSED:
+        EMAIL_BACKEND='aula.delivery.RestrictedBackend'
+        EMAIL_DISPATCH_MODE='outbox'
+    elif STAGING:
         EMAIL_DISPATCH_MODE='outbox'
         EMAIL_BACKEND='aula.delivery.RestrictedBackend'
         if os.getenv('SMTP_PASSWORD') and TEST_MAILBOX:

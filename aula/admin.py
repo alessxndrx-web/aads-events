@@ -91,6 +91,9 @@ def operar(request):
     if not request.user.is_superuser:
         raise PermissionDenied
     event=Evento.objects.select_for_update().get(pk=1)
+    from django.conf import settings
+    if settings.MAIL_CLOSED and request.POST.get('accion')=='abrir_abierto':
+        return HttpResponse('Correo desactivado',status=409)
     action=request.POST.get('accion')
     target=event
     if action in ('publicar','pausar'):
