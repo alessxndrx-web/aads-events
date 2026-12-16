@@ -16,6 +16,19 @@ from .models import CorreoSaliente, Inscripcion
 from .seguridad import _ejecutar_trabajo_reclamado, procesar_outbox
 
 
+from django.contrib.auth.views import PasswordResetConfirmView
+
+
+class ConfirmarClave(PasswordResetConfirmView):
+    @transaction.atomic
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        CorreoSaliente.objects.filter(
+            inscripcion__usuario=self.user, tipo='clave', estado__in=['Pendiente', 'Enviando']
+        ).update(estado='Obsoleto', cuerpo='', actualizado=now())
+        return response
+
+
 class Recuperacion(PasswordResetForm):
     def send_mail(self, subject_template_name, email_template_name, context,
                   from_email, to_email, html_email_template_name=None):

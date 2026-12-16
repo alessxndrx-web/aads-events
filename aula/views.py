@@ -132,6 +132,8 @@ def inicio(request):
     codigo=request.GET.get('lab','')
     actual=next((i for i in ruta if i['lab'].codigo==codigo),None)
     if codigo and not actual:
+        if request.method=='POST':
+            return HttpResponse('Actividad pausada. No se guardó la respuesta. Volvé atrás y reintentá cuando se reanude.',status=409)
         messages.warning(request,'Actividad pausada. Elegí otra ficha.')
         return redirect('/')
     pregunta=None
