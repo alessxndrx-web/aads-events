@@ -13,3 +13,5 @@ staticfiles/
 *.log
 .venv/
 *.sqlite3*
+handover/
+*.dump

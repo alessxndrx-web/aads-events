@@ -40,7 +40,7 @@ jobs:
           python -m compileall -q aula portal
           ruff check --select E9,F63,F7,F82 aula portal
       - name: SQLite
-        run: python manage.py test -v 2 2>&1 | tee sqlite.log
+        run: set -euo pipefail; python manage.py test -v 2 2>&1 | tee sqlite.log
         shell: bash
       - name: PostgreSQL
         env:
@@ -50,6 +50,7 @@ jobs:
           PGPASSWORD: ci-ephemeral
         run: |
           python manage.py migrate --noinput
+          set -euo pipefail
           python manage.py test -v 2 2>&1 | tee postgres.log
         shell: bash
       - run: pip-audit -r requirements.txt -f json -o audit.json

@@ -1,18 +1,26 @@
 import base64,hashlib,secrets,time,uuid
+from datetime import timedelta
 import pyotp
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet,InvalidToken
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.models import LogEntry,CHANGE
 from django.core import signing
+from django.core.cache import cache
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import connection,transaction
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import redirect,render
 from django.utils.crypto import salted_hmac
 from django.utils.timezone import now
 from django.views.decorators.http import require_POST
-from .models import Factor,Inscripcion,Limite
+from .models import CorreoSaliente,Factor,Inscripcion,Limite
+
+OUTBOX_TTL_SECONDS=1800
+OUTBOX_STALE_CLAIM_SECONDS=120
+OUTBOX_BASE_BACKOFF_SECONDS=30
+OUTBOX_MAX_BACKOFF_SECONDS=600
 
 def llave():
     return Fernet(settings.MFA_KEY if settings.LIVE else base64.urlsafe_b64encode(hashlib.sha256(settings.SECRET_KEY.encode()).digest()))
@@ -38,17 +46,22 @@ def segundo(request):
     u=request.user
     if not u.is_authenticated or not u.is_staff:return HttpResponse(status=403)
     if request.method=='POST':
-        code=request.POST.get('codigo','').strip()
+        code=''.join(request.POST.get('codigo','').split())
         with transaction.atomic():
             f=Factor.objects.select_for_update().filter(usuario=u).first()
             if f:
                 slot=int(time.time())//30
-                totp=pyotp.TOTP(llave().decrypt(bytes(f.secreto)).decode())
-                valido=next((x for x in [slot,slot-1,slot+1] if x>f.ultimo and secrets.compare_digest(totp.at(x*30).encode(),code.encode())),None)
+                valido=None
+                try:
+                    totp=pyotp.TOTP(llave().decrypt(bytes(f.secreto)).decode())
+                    valido=next((x for x in [slot,slot-1,slot+1] if x>f.ultimo and secrets.compare_digest(totp.at(x*30).encode(),code.encode())),None)
+                except InvalidToken:
+                    auditar(u,'Error de descifrado MFA')
                 recovery=digest(code)
-                if valido is not None or recovery in f.reservas:
+                match_reserva=next((x for x in f.reservas if secrets.compare_digest(x,recovery)),None)
+                if valido is not None or match_reserva is not None:
                     if valido is not None:f.ultimo=valido
-                    else:f.reservas.remove(recovery)
+                    else:f.reservas.remove(match_reserva)
                     f.save()
                     request.session.cycle_key()
                     request.session['factor']=str(f.version)
@@ -58,16 +71,112 @@ def segundo(request):
             messages.error(request,'Código inválido, usado o sin configurar.')
     return render(request,'factor.html')
 
-def enviar(request,r):
-    nonce=uuid.uuid4()
-    if not Inscripcion.objects.filter(pk=r.pk,estado='Pendiente').update(nonce=nonce,envio='En proceso'):return
-    token=signing.dumps([r.pk,str(nonce)],salt='alta')
-    url=request.build_absolute_uri('/verificar/')+'#'+token
+def _recuperar_trabajos_atorados():
+    corte=now()-timedelta(seconds=OUTBOX_STALE_CLAIM_SECONDS)
+    return CorreoSaliente.objects.filter(estado='Enviando',actualizado__lte=corte).update(estado='Pendiente',actualizado=now())
+
+def _ejecutar_trabajo_reclamado(job_id):
+    ahora=now()
+    with transaction.atomic():
+        qs=CorreoSaliente.objects.select_for_update().select_related('inscripcion')
+        job=qs.filter(pk=job_id).first()
+        if not job or job.estado not in ('Pendiente','Enviando'):
+            return 'ignorado'
+        if job.expira_en<=ahora:
+            job.estado='Expirado'
+            job.ultimo_error='Ventana de 30 minutos vencida antes del envío.'
+            job.save(update_fields=['estado','ultimo_error','actualizado'])
+            Inscripcion.objects.filter(pk=job.inscripcion_id,nonce=job.nonce,estado='Pendiente').update(envio='Expirado')
+            return 'expirado'
+        if job.inscripcion.estado!='Pendiente' or job.inscripcion.nonce!=job.nonce:
+            job.estado='Obsoleto'
+            job.save(update_fields=['estado','actualizado'])
+            return 'obsoleto'
+        job.estado='Enviando'
+        job.save(update_fields=['estado','actualizado'])
+        asunto,cuerpo,destinatario,ins_id,nonce=job.asunto,job.cuerpo,job.destinatario,job.inscripcion_id,job.nonce
+
+    err=''
     try:
-        ok=send_mail('Confirmá tu inscripción AADS','Enlace de un solo uso por 30 minutos. Si no pediste esta inscripción, ignorá este mensaje. '+url,settings.DEFAULT_FROM_EMAIL,[r.correo])
-    except Exception:
+        ok=bool(send_mail(asunto,cuerpo,settings.DEFAULT_FROM_EMAIL,[destinatario]))
+        if not ok:
+            err='El transporte devolvió 0 mensajes aceptados.'
+    except Exception as exc:
         ok=False
-    Inscripcion.objects.filter(pk=r.pk,nonce=nonce).update(envio='Aceptado por transporte' if ok else 'Error de envío')
+        err=f'{type(exc).__name__}: {exc}'[:300]
+
+    ahora2=now()
+    with transaction.atomic():
+        job=CorreoSaliente.objects.select_for_update().select_related('inscripcion').filter(pk=job_id).first()
+        if not job:
+            return 'ignorado'
+        if ok:
+            job.estado='Aceptado'
+            job.intentos+=1
+            job.ultimo_error=''
+            job.save(update_fields=['estado','intentos','ultimo_error','actualizado'])
+            Inscripcion.objects.filter(pk=ins_id,nonce=nonce).update(envio='Aceptado por transporte')
+            return 'aceptado'
+        job.intentos+=1
+        job.ultimo_error=err
+        backoff=min(OUTBOX_BASE_BACKOFF_SECONDS*(2**(job.intentos-1)),OUTBOX_MAX_BACKOFF_SECONDS)
+        prox=ahora2+timedelta(seconds=backoff)
+        if job.intentos>=job.max_intentos or prox>=job.expira_en:
+            job.estado='Fallido'
+        else:
+            job.estado='Pendiente'
+            job.siguiente_intento=prox
+        job.save(update_fields=['estado','intentos','ultimo_error','siguiente_intento','actualizado'])
+        Inscripcion.objects.filter(pk=ins_id,nonce=nonce,estado='Pendiente').update(envio='Error de envío')
+        return 'fallido' if job.estado=='Fallido' else 'reintento'
+
+def procesar_outbox(limite_lote=50):
+    _recuperar_trabajos_atorados()
+    ahora=now()
+    resumen={'aceptado':0,'reintento':0,'fallido':0,'obsoleto':0,'expirado':0}
+    with transaction.atomic():
+        qs=CorreoSaliente.objects.filter(estado='Pendiente',siguiente_intento__lte=ahora).order_by('siguiente_intento','pk')
+        if connection.features.has_select_for_update_skip_locked:
+            qs=qs.select_for_update(skip_locked=True)
+        else:
+            qs=qs.select_for_update()
+        ids=list(qs.values_list('pk',flat=True)[:limite_lote])
+        if ids:
+            CorreoSaliente.objects.filter(pk__in=ids).update(estado='Enviando',actualizado=ahora)
+    for jid in ids:
+        st=_ejecutar_trabajo_reclamado(jid)
+        if st in resumen:
+            resumen[st]+=1
+    return resumen
+
+def enviar(request,r):
+    ahora=now()
+    nonce=uuid.uuid4()
+    with transaction.atomic():
+        ins=Inscripcion.objects.select_for_update().filter(pk=r.pk,estado='Pendiente').first()
+        if not ins:
+            return None
+        ins.nonce=nonce
+        ins.envio='En cola'
+        ins.save(update_fields=['nonce','envio'])
+        CorreoSaliente.objects.filter(inscripcion=ins,estado__in=['Pendiente','Enviando']).update(estado='Obsoleto',actualizado=ahora)
+        token=signing.dumps([ins.pk,str(nonce)],salt='alta')
+        url=request.build_absolute_uri('/verificar/')+'#'+token
+        job=CorreoSaliente.objects.create(
+            idempotencia=nonce,
+            inscripcion=ins,
+            nonce=nonce,
+            destinatario=ins.correo,
+            asunto='Confirmá tu inscripción AADS',
+            cuerpo='Enlace de un solo uso por 30 minutos. Si no pediste esta inscripción, ignorá este mensaje. '+url,
+            estado='Pendiente',
+            max_intentos=int(getattr(settings,'EMAIL_OUTBOX_MAX_RETRIES',5)),
+            siguiente_intento=ahora,
+            expira_en=ahora+timedelta(seconds=OUTBOX_TTL_SECONDS),
+        )
+    if getattr(settings,'EMAIL_DISPATCH_MODE','sync')=='sync':
+        _ejecutar_trabajo_reclamado(job.pk)
+    return job
 
 @require_POST
 def reenviar(request):
@@ -81,17 +190,50 @@ def verificar(request):
     try:
         pk,n=signing.loads(request.POST.get('token',''),salt='alta',max_age=1800)
     except signing.BadSignature:return HttpResponse('Enlace inválido o vencido.',status=400)
-    if not Inscripcion.objects.filter(pk=pk,estado='Pendiente',nonce=n).update(verificado=now(),estado='Confirmada',nonce=uuid.uuid4()):
-        return HttpResponse('Enlace utilizado o reemplazado.',status=400)
+    with transaction.atomic():
+        updated=Inscripcion.objects.filter(pk=pk,estado='Pendiente',nonce=n).update(verificado=now(),estado='Confirmada',nonce=uuid.uuid4())
+        if not updated:
+            return HttpResponse('Enlace utilizado o reemplazado.',status=400)
+        CorreoSaliente.objects.filter(inscripcion_id=pk,estado__in=['Pendiente','Enviando']).update(estado='Obsoleto',actualizado=now())
     messages.success(request,'Correo verificado e inscripción confirmada. Iniciá sesión.')
     return redirect('/')
 
-@transaction.atomic
 def limite(k,maximo,segundos):
     periodo=int(time.time())//segundos
-    row,_=Limite.objects.select_for_update().get_or_create(clave=digest(k))
-    if row.periodo!=periodo:row.periodo,row.cuenta=periodo,0
-    if row.cuenta>=maximo:return False
-    row.cuenta+=1
-    row.save()
-    return True
+    clave=digest(k)
+    with connection.cursor() as cur:
+        cur.execute(
+            "INSERT INTO aula_limite (clave, cuenta, periodo) VALUES (%s, 1, %s) "
+            "ON CONFLICT (clave) DO UPDATE SET "
+            "cuenta = CASE "
+            "WHEN aula_limite.periodo <> EXCLUDED.periodo THEN 1 "
+            "WHEN aula_limite.cuenta <= %s THEN aula_limite.cuenta + 1 "
+            "ELSE aula_limite.cuenta END, "
+            "periodo = EXCLUDED.periodo "
+            "RETURNING cuenta",
+            [clave,periodo,maximo],
+        )
+        cuenta=cur.fetchone()[0]
+    return cuenta<=maximo
+
+def limite_memoria(k,maximo,segundos):
+    periodo=int(time.time())//segundos
+    clave=f'lim:{periodo}:{digest(k)}'
+    if cache.add(clave,1,timeout=segundos+5):
+        return True
+    try:
+        cuenta=cache.incr(clave)
+    except ValueError:
+        cache.set(clave,1,timeout=segundos+5)
+        return True
+    return cuenta<=maximo
+
+
+def limpiar_limites(antiguedad_segundos=3600):
+    ahora=int(time.time())
+    corte_60=(ahora-antiguedad_segundos)//60
+    corte_900=(ahora-max(antiguedad_segundos,1800))//900
+    eliminados,_=Limite.objects.filter(
+        Q(periodo__lt=corte_900)|Q(periodo__gt=10_000_000,periodo__lt=corte_60)
+    ).delete()
+    return eliminados

@@ -90,3 +90,22 @@ class Solicitud(models.Model):
     tipo=models.CharField(max_length=20,choices=[(x,x) for x in ('Acceso','Rectificación','Eliminación')])
     fecha=models.DateTimeField(auto_now_add=True)
     resuelta=models.BooleanField(default=False)
+
+class CorreoSaliente(models.Model):
+    ESTADOS=[(x,x) for x in ('Pendiente','Enviando','Aceptado','Obsoleto','Fallido','Expirado')]
+    idempotencia=models.UUIDField(unique=True,editable=False)
+    inscripcion=models.ForeignKey(Inscripcion,on_delete=models.CASCADE,related_name='correos_salientes')
+    nonce=models.UUIDField(db_index=True)
+    destinatario=models.EmailField()
+    asunto=models.CharField(max_length=200)
+    cuerpo=models.TextField()
+    estado=models.CharField(max_length=16,choices=ESTADOS,default='Pendiente',db_index=True)
+    intentos=models.PositiveSmallIntegerField(default=0)
+    max_intentos=models.PositiveSmallIntegerField(default=5)
+    siguiente_intento=models.DateTimeField(db_index=True)
+    expira_en=models.DateTimeField(db_index=True)
+    creado=models.DateTimeField(auto_now_add=True)
+    actualizado=models.DateTimeField(auto_now=True)
+    ultimo_error=models.CharField(max_length=300,blank=True)
+    class Meta:
+        indexes=[models.Index(fields=['estado','siguiente_intento'])]

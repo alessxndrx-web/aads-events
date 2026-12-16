@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 from pathlib import Path
+import ipaddress
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -134,17 +135,38 @@ STATIC_URL='/static/'
 STATIC_ROOT=BASE_DIR/'staticfiles'
 MIDDLEWARE.insert(1,'whitenoise.middleware.WhiteNoiseMiddleware')
 
+def _parse_proxy_nets(raw):
+    nets=[]
+    for item in (raw or '').split(','):
+        val=item.strip()
+        if not val:
+            continue
+        nets.append(ipaddress.ip_network(val,strict=False))
+    return tuple(nets)
+
 LIVE=os.getenv('AADS_ENV')=='production'
+TRUSTED_PROXY_NETS=_parse_proxy_nets(os.getenv('AADS_TRUSTED_PROXIES',''))
+TRUSTED_PROXY_HOPS=max(1,int(os.getenv('AADS_TRUSTED_PROXY_HOPS','1')))
+EMAIL_DISPATCH_MODE=os.getenv('AADS_EMAIL_DISPATCH_MODE','sync')
+EMAIL_OUTBOX_MAX_RETRIES=int(os.getenv('AADS_EMAIL_OUTBOX_MAX_RETRIES','5'))
 EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'
 if os.getenv('PGDATABASE'):
-    DATABASES={'default':dict(ENGINE='django.db.backends.postgresql',NAME=os.environ['PGDATABASE'],
-      HOST=os.environ['PGHOST'],PORT=os.getenv('PGPORT','5432'),USER=os.environ['PGUSER'],
-      PASSWORD=os.environ['PGPASSWORD'],OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer',**({'sslrootcert':os.environ['PGSSLROOTCERT']} if LIVE else {})})}
+    DATABASES={'default':dict(
+      ENGINE='django.db.backends.postgresql',
+      NAME=os.environ['PGDATABASE'],
+      HOST=os.environ['PGHOST'],
+      PORT=os.getenv('PGPORT','5432'),
+      USER=os.environ['PGUSER'],
+      PASSWORD=os.environ['PGPASSWORD'],
+      CONN_MAX_AGE=int(os.getenv('PG_CONN_MAX_AGE','60')),
+      CONN_HEALTH_CHECKS=True,
+      OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer',**({'sslrootcert':os.environ['PGSSLROOTCERT']} if LIVE else {})})}
 if LIVE:
     if not os.getenv('PGDATABASE') or len(SECRET_KEY)<50: raise RuntimeError('Revisar PostgreSQL y secreto')
-    ALLOWED_HOSTS=[os.environ['AADS_HOST']]
+    ALLOWED_HOSTS=[h.strip() for h in os.environ['AADS_HOST'].split(',') if h.strip()]
     SESSION_COOKIE_SECURE=CSRF_COOKIE_SECURE=SECURE_SSL_REDIRECT=True
-    SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO','https')
+    if TRUSTED_PROXY_NETS or os.getenv('AADS_TRUST_PROXY_SSL')=='1':
+        SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO','https')
     SECURE_HSTS_SECONDS=3600
     EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend'
     EMAIL_HOST=os.environ['SMTP_HOST']
