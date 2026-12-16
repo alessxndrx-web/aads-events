@@ -42,3 +42,21 @@ class Masterclass(TestCase):
         self.assertFalse(cupo_estado('qa'))
         clock.time.return_value+=60
         self.assertTrue(cupo_estado('qa'))
+
+    def test_control_requires_mfa_and_logs_closure(self):
+        from .tests import mfa
+        from django.contrib.admin.models import LogEntry
+        path='/control/operar/'
+        self.assertEqual(self.client.post(path,{'accion':'cerrado'}).status_code,403)
+        staff=User.objects.create_superuser('operador',password=None)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.post(path,{'accion':'cerrado'}).url,'/factor/')
+        mfa(self.client,staff)
+        for action in ['pausar','publicar']:
+            self.assertEqual(self.client.post(path,{'accion':action,'codigo':'LAB-001'}).status_code,302)
+            self.assertEqual(Laboratorio.objects.get(codigo='LAB-001').publicado,action=='publicar')
+        self.client.post(path,{'accion':'lectura'})
+        e=Evento.objects.get(pk=1)
+        self.assertEqual(e.fase,'lectura')
+        self.assertFalse(e.abierto or e.sala or e.evaluacion)
+        self.assertTrue(LogEntry.objects.filter(change_message='lectura').exists())

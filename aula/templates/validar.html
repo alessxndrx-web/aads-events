@@ -1,4 +1,4 @@
 {% extends 'base.html' %}{% block body %}<section class="narrow box"><small>Validación pública · AADS</small>
-<h1>{% if certificado.revocado %}Revocado{% else %}Participación vigente{% endif %}</h1>
+{% if staging %}<p>Ensayo privado · Sin validez</p>{% endif %}<h1>{% if certificado.revocado %}Revocado{% else %}Participación vigente{% endif %}</h1>
 <p>Hacking ético en la era de la inteligencia artificial · 20/12/2026</p>
 Código de verificación · {{certificado.verificacion}}</section>{% endblock %}

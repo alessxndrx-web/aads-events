@@ -20,6 +20,10 @@ from .models import Inscripcion,Intento,Incidencia,Certificado,Resultado
 from .catalogo import CASOS
 from django.db.models import Count
 from django.http import HttpResponse
+from django.db import transaction
+from django.shortcuts import redirect
+from django.contrib import messages
+from django.views.decorators.http import require_POST
 from django.shortcuts import render
 from django.utils.timezone import now
 from datetime import timedelta
@@ -81,6 +85,45 @@ admin.site.register(Incidencia)
 admin.site.register(Intento,Lectura)
 admin.site.register(Resultado,Lectura)
 
+@require_POST
+@transaction.atomic
+def operar(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    event=Evento.objects.select_for_update().get(pk=1)
+    action=request.POST.get('accion')
+    target=event
+    if action in ('publicar','pausar'):
+        code=request.POST.get('codigo')
+        if code not in CASOS or event.fase!='activo':
+            return HttpResponse(status=409)
+        target=Laboratorio.objects.select_for_update().get(codigo=code)
+        target.publicado=action=='publicar'
+        fields=['publicado']
+    elif action in ('lectura','cerrado','preparacion','activo'):
+        event.fase=action
+        event.evaluacion=False
+        event.sala=False
+        if action in ('lectura','cerrado'):
+            event.abierto=False
+        fields=['fase','evaluacion','sala','abierto']
+    elif action in ('abrir_sala','cerrar_sala','abrir_evaluacion','cerrar_evaluacion','abrir_abierto','cerrar_abierto'):
+        verb,field=action.split('_')
+        if verb=='abrir' and event.fase!='activo' and not (field=='abierto' and event.fase=='preparacion'):
+            return HttpResponse(status=409)
+        if action=='abrir_sala' and not event.meet:
+            messages.warning(request,'Configurá el enlace de Meet antes de abrir.')
+            return redirect('/control/')
+        setattr(event,field,verb=='abrir')
+        fields=[field]
+    else:
+        return HttpResponse(status=400)
+    target.save(update_fields=fields)
+    admin.site._registry[type(target)].log_change(request,target,action)
+    messages.success(request,'Cambio registrado en rectoría.')
+    return redirect('/control/')
+
+
 def resumen(request):
     if not request.user.is_superuser:raise PermissionDenied
     qs=Inscripcion.objects.all()
@@ -89,7 +132,7 @@ def resumen(request):
     for k,c in CASOS.items():
         a=Avance.objects.filter(laboratorio__codigo=k,version=c['version'])
         labs.append((k,a.count(),a.filter(paso=len(c['preguntas'])).count()))
-    return render(request,'resumen.html',dict(evento=Evento.objects.get(pk=1),total=qs.count(),confirmadas=confirmadas.count(),
+    return render(request,'resumen.html',dict(actividades=Laboratorio.objects.filter(codigo__in=CASOS).order_by('codigo'),evento=Evento.objects.get(pk=1),total=qs.count(),confirmadas=confirmadas.count(),
         paises=qs.values('pais').annotate(n=Count('pk')).order_by('pais'),labs=labs,
         activos=confirmadas.filter(usuario__last_login__gte=now()-timedelta(minutes=15)).count(),
         asistencia=qs.filter(asistencia=True).count(),elegibles=confirmadas.filter(asistencia=True).count(),

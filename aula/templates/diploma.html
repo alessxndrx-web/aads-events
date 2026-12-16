@@ -1,9 +1,9 @@
 {% with c=registro.certificado %}
 {% if c and not c.revocado %}<section class="box diploma"><small>AADS · Academy of Applied Digital Sciences</small>
-<h1>Certificado de participación</h1>Se reconoce la participación de
+{% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado de participación</h1>Se reconoce la participación de
 <h2>{{c.nombre}}</h2>en la Masterclass virtual
 <h3>Hacking ético en la era de la inteligencia artificial</h3>
-<p>20 de diciembre de 2026 · Alessandro Barrios</p><hr>
+<p>20 de diciembre de 2026 · Alessandro Barrios</p><p>Constancia de asistencia. No acredita competencias ni representa un aval gubernamental o de terceros.</p><hr>
 <a href="/validar/{{c.verificacion}}/">Verificar · {{c.verificacion}}</a></section><p><button id="print">Imprimir certificado</button></p>
-{% elif c %}<h1>Certificado revocado</h1>{% else %}<h1>Certificado pendiente</h1>La emisión gratuita requiere revisión de asistencia por rectoría.{% endif %}
+{% elif c %}{% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado revocado</h1>{% else %}{% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado pendiente</h1>La emisión gratuita requiere revisión de asistencia por rectoría.{% endif %}
 {% endwith %}
