@@ -1,0 +1,73 @@
+"""Simulación presencial, únicamente en loopback y sin correo."""
+import getpass
+import os
+from pathlib import Path
+import secrets
+import sys
+import tempfile
+
+
+def password(profile):
+    while True:
+        first=getpass.getpass(f'Contraseña temporal de {profile} (mínimo 14 caracteres): ')
+        if len(first)>=14 and first==getpass.getpass('Repetí la contraseña: '):
+            return first
+        print('Revisá longitud y coincidencia.')
+
+
+def main():
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise SystemExit('Abrí una consola privada sin redirección.')
+    if any(os.environ.get(x) for x in ('PGDATABASE','AADS_ENV','VERCEL','SMTP_PASSWORD','DATABASE_URL','DJANGO_SETTINGS_MODULE')):
+        raise SystemExit('Usá una consola limpia sin configuración de servidores.')
+    root=Path(__file__).resolve().parents[1]
+    os.chdir(root)
+    sys.path.insert(0,str(root))
+    os.environ.update(AADS_SECRET=secrets.token_urlsafe(60),DJANGO_SETTINGS_MODULE='portal.settings',
+                      AADS_EMAIL_DISPATCH_MODE='outbox',AADS_TLS='0')
+    import django
+    django.setup()
+    from django.conf import settings
+    from django.core.management import call_command
+    from django.core.wsgi import get_wsgi_application
+    from django.db import connection
+    from django.utils.timezone import now
+    from aula.models import User, Inscripcion, Evento
+    from aula.seguridad import configurar
+    from waitress import serve
+    if settings.LIVE or connection.vendor!='sqlite' or settings.EMAIL_BACKEND!='django.core.mail.backends.locmem.EmailBackend':
+        raise SystemExit('Requiere ensayo local.')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        connection.settings_dict['NAME']=str(Path(folder)/'ensayo.sqlite3')
+        settings.STATIC_ROOT=Path(folder)/'static'
+        settings.STORAGES['staticfiles']={'BACKEND':'django.contrib.staticfiles.storage.StaticFilesStorage'}
+        call_command('migrate',verbosity=0)
+        call_command('collectstatic',interactive=False,verbosity=0)
+        print('ENSAYO LOCAL. No reutilicés claves reales. Al cerrar se descarta el avance.')
+        alumno=password('estudiante')
+        rector=password('rector')
+        while rector==alumno:
+            print('Elegí una contraseña distinta.')
+            rector=password('rector')
+        alias='estudiante@example.invalid'
+        u=User.objects.create_user(alias,alias,alumno)
+        Inscripcion.objects.create(usuario=u,nombre='Ensayo local',correo=alias,verificado=now(),franja='adulto')
+        a=User.objects.create_superuser('rector','rector@example.invalid',rector)
+        seed,_=configurar(a)
+        Evento.objects.update(abierto=False,sala=False,evaluacion=False)
+        print('Solo en tu autenticador, añadí una cuenta temporal AADS Local (TOTP 6 dígitos, 30 s):')
+        print(seed)
+        input('Pulsá Enter al terminar. No compartás la pantalla. ')
+        if os.name=='nt':
+            os.system('cls')
+        print('Estudiante · http://127.0.0.1:8876/?acceso · estudiante@example.invalid')
+        print('Ventana privada · http://127.0.0.1:8876/rectoria/ · rector')
+        print('Dejá esta ventana abierta. Ctrl+C para terminar.')
+        try:
+            serve(get_wsgi_application(),listen='127.0.0.1:8876',threads=4)
+        finally:
+            connection.close()
+
+
+if __name__=='__main__':
+    main()
