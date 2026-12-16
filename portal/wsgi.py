@@ -16,3 +16,8 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'portal.settings')
 application = get_wsgi_application()
 
 app = application
+
+from django.conf import settings
+if settings.PRODUCTION:
+    from portal.isolation import check_runtime
+    check_runtime()

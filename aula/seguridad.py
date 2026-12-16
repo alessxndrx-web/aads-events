@@ -68,7 +68,7 @@ def segundo(request):
                 if valido is not None or match_reserva is not None:
                     if valido is not None:f.ultimo=valido
                     else:f.reservas.remove(match_reserva)
-                    f.save()
+                    f.save(update_fields=['ultimo','reservas'])
                     request.session.cycle_key()
                     request.session['factor']=str(f.version)
                     request.session.set_expiry(3600)
