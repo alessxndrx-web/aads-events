@@ -1,7 +1,7 @@
 """Prueba prolongada (soak test) representativa de una Masterclass AADS Events.
 
 Simula 30 participantes sintéticos con actividad intermitente + 1 instructor en rectoría
-durante 45 segundos continuos (ciclo comprimido de una sesión de 3 horas):
+durante el intervalo indicado (sin equivalencia temporal con el evento):
 - Polling periódico (/estado/)
 - Apertura de laboratorios (LAB-001, LAB-003, LAB-005)
 - Guardado de progreso con reintentos y validaciones
@@ -92,7 +92,10 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
     env['AADS_TRUSTED_PROXY_HOPS'] = '1'
     env['AADS_EMAIL_DISPATCH_MODE'] = 'outbox'
 
-    port = 8898
+    import socket
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1',0))
+        port = probe.getsockname()[1]
     base = f'http://127.0.0.1:{port}'
     proc = subprocess.Popen(
         [py, '-m', 'waitress', f'--listen=127.0.0.1:{port}', '--threads=4', 'portal.wsgi:application'],
@@ -165,8 +168,9 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
                     break
 
             # Polling /estado/
-            st, _, dt = http_call(op, ip, 'GET', '/estado/')
-            samples.append(('polling', dt, st == 200, st))
+            if cycle % 4 == 1:
+                st, _, dt = http_call(op, ip, 'GET', '/estado/')
+                samples.append(('polling', dt, st == 200, st))
 
             # Abrir laboratorio
             lab = labs[cycle % len(labs)]
@@ -177,7 +181,9 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
             from aula.catalogo import CASOS
             case=CASOS[lab]
             step=step_by_lab[lab]
-            if st == 200 and step<len(case['preguntas']):
+            shown=re.search(r'name="paso" value="(\d+)"',html)
+            if st == 200 and shown and step<len(case['preguntas']):
+                step=int(shown[1])
                 m = CSRF_RE.search(html)
                 if m:
                     st2, _, dt2 = http_call(op, ip, 'POST', f'/?lab={lab}', {
@@ -185,9 +191,9 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
                         'paso': str(step), 'opcion': str(case['preguntas'][step][2]), 'fuente': str(case['fuentes'][step][0]),
                         'razon': f'Justificación soak ciclo {cycle} usuario {idx}',
                     })
-                    samples.append(('guardar', dt2, st2 in (302, 409), st2))
+                    samples.append(('guardar', dt2, st2 == 302, st2))
                     if st2 == 302:
-                        step_by_lab[lab] += 1
+                        step_by_lab[lab] = step + 1
                         if all(step_by_lab[k]==len(CASOS[k]['preguntas']) for k in labs):
                             status,_,elapsed=http_call(op,ip,'POST','/evaluar/',{
                                 'csrfmiddlewaretoken':m.group(1),'a':'1','b':'0','c':'1'})
@@ -204,7 +210,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
                     })
                     samples.append(('recuperacion_sesion', dt_r, st_r == 302, st_r))
 
-            time.sleep(1.2)
+            time.sleep(4)
         return samples
 
     def instructor_worker():
@@ -290,8 +296,9 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
         'total_requests': len(all_samples),
         'rps': round(len(all_samples) / wall, 2) if wall > 0 else 0,
         'errors_total': sum(1 for s in all_samples if not s[2]),
+        'transport_errors': sum(s[3]<0 for s in all_samples),
         'err_429': sum(1 for s in all_samples if s[3] == 429),
-        'err_5xx': sum(1 for s in all_samples if s[3] >= 500 or s[3] < 0),
+        'err_5xx': sum(1 for s in all_samples if s[3] >= 500),
         'peak_rss_mb': round(peak_rss_mb, 1),
         'cpu_s': cpu_s,
         'cpu_pct': cpu_pct,

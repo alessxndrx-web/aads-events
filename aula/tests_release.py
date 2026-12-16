@@ -24,6 +24,13 @@ class Masterclass(TestCase):
         self.assertEqual(self.client.get('/estado/').json()['labs'],[])
         self.assertFalse(Avance.objects.exists())
 
+    def test_pausa_entre_lectura_y_envio(self):
+        url='/?lab=LAB-001'
+        self.assertContains(self.client.get(url),'name="paso"')
+        Laboratorio.objects.filter(codigo='LAB-001').update(publicado=False)
+        self.assertContains(self.client.post(url,{'paso':'0'}),'No se guardó',status_code=409)
+        self.assertFalse(Avance.objects.exists())
+
     def test_guia(self):
         Laboratorio.objects.filter(codigo='LAB-003').update(publicado=False)
         response=self.client.get('/guia/')
