@@ -1,16 +1,16 @@
-# Revisión defensiva · dddbc18
+# Revisión Defensiva — AADS Events (Fase 1.2)
 
-## Controles comprobados
+- **Fecha**: 15/12/2026
+- **Commit base auditado**: `6a23f1f` + correcciones P0 de Fase 1.2.
 
-Las pruebas en SQLite y PostgreSQL 19 usan únicamente identidades sintéticas. Incluyen CSRF, duplicados, edad declarada, permisos, aislamiento de avance, revocación, recuperación por correo en memoria, enlace de Meet rechazado fuera del formato admitido, evaluación de un envío y exportación autorizada. Corrección en 936da37 de la redirección de /control/ a denegación 403 para participantes. No se efectuaron pruebas en servicios externos.
+## 1. Controles verificados (SQLite y PostgreSQL 15.20)
+- **Registro y verificación de correo**: Estados `Pendiente`/`Confirmada`/`Suspendida`/`Cancelada`; tokens firmados de un solo uso con expiración de 30 minutos entregados en fragmento `#`; reenvío limitado a 3 intentos cada 15 minutos con invalidación del nonce previo; restricción provisional a mayores de 18 años (`franja='adulto'`).
+- **MFA administrativo**: TOTP RFC 6238 (`PyOTP`), semilla cifrada con Fernet (`MFA_KEY` obligatoria en `LIVE`), 8 códigos de recuperación almacenados como HMAC-SHA256 comparados en tiempo constante, prevención de reutilización de TOTP (`ultimo`) y códigos de reserva, invalidación inmediata de sesiones al rotar o revocar (`version`), protección de `/rectoria/*` y `/control/`, y auditoría en `django_admin_log`.
+- **Rate limiting compartido y granular**: Implementado con `INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING` atómico en PostgreSQL/SQLite; granularidad por operación y clave (`alta`, `login`, `verificar` por token, `clave` por `uidb64`, `rectoria_login` separado de `rectoria_admin`); extracción segura de IP detrás de proxy (`TRUST_PROXY` + `TRUSTED_PROXY_HOPS`); polling `/estado/` limitado en memoria sin escrituras a BD.
+- **Protección de contraseñas y sesiones**: `Argon2PasswordHasher` intacto (sin reducción criptográfica), hash fuera de la transacción de registro, `IntegrityError` manejado sin fugar existencia de cuentas, sesiones en servidor de 4 horas, `cycle_key()` al aprobar MFA, cookies `Secure` en producción, CSRF y CSP restrictiva.
 
-Sesiones Django en servidor, expiración de cuatro horas, cierre por POST y recuperación por enlace de 30 minutos. Una suspensión desde rectoría elimina sesiones del alumno y el middleware verifica el estado. El servidor evalúa según el paso almacenado y realiza actualización condicional dentro de una transacción. Los textos se renderizan escapados con plantillas. ORM de Django, sin SQL generado con entradas del participante. No se habilitó CORS. CSP restringida al origen. El código de verificación devuelve estado y número sin nombre. Cualquier persona con el código puede consultar el estado.
-
-Inspección del inventario de archivos rastreados y búsqueda de patrones de credenciales antes de exportar. No se incluyeron .env, bases, registros ni Core. Es una revisión acotada. No se completó auditoría de avisos de dependencias. El chequeo Django de despliegue con variables sintéticas produjo W005 y W021. No extender HSTS a subdominios ni precargar hasta validar propiedad y HTTPS de todos los destinos.
-
-## Bloqueos
-
-- P0. Antes de usar datos reales verificar titularidad del correo, entrega de SMTP, MFA para personal, cabeceras del proxy y límites por cliente. El límite por IP vive por proceso y puede agrupar usuarios detrás del mismo proxy. Definir política para redes compartidas. La exportación solo se autoriza a superusuarios y debe custodiarse.
-- P0. Aprobar aviso, atención a menores, conservación de intentos y consentimiento. La declaración de 13 años no equivale a autorización del tutor. Actualmente Confirmada significa alta en base, no validación del buzón.
-- P0. Validar restauración PostgreSQL, acceso restringido de staging y revisión de dependencias antes de abrir.
-- P1. Revisar trazas de correo y endpoints de recuperación para excluir datos personales. Distribuir funciones de rectoría con privilegios mínimos. Validar que la plantilla de participación y la elegibilidad sean las autorizadas.
+## 2. Bloqueos remanentes
+- **P0 — SMTP real**: Verificar entrega, TLS 587 y registros SPF/DKIM/DMARC con un buzón autorizado en staging.
+- **P0 — Staging HTTPS y proxy**: Confirmar en infraestructura real que el proxy sobrescribe `X-Forwarded-Proto` y `X-Forwarded-For` según `TRUSTED_PROXY_HOPS`.
+- **P0 — Privacidad y menores**: Aprobar política institucional definitiva de privacidad, conservación (`RETENTION_DAYS=90`) y consentimiento de menores.
+- **P1 — Privilegios mínimos**: Revisar trazas de correo/recuperación en logs de staging y separar operadores de rectoría con privilegios mínimos.

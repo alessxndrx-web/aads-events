@@ -1,3 +1,7 @@
+from django.conf import settings
+from django.http import HttpResponse
+from django.contrib.auth import logout
+
 class Proteccion:
     def __init__(self,get_response): self.get_response=get_response
     def __call__(self,request):
@@ -8,32 +12,105 @@ class Proteccion:
         return response
 
 
-from django.core.cache import cache
-from django.http import HttpResponse
-from django.contrib.auth import logout
+def _cliente_ip(r):
+    if getattr(settings,'TRUST_PROXY',False):
+        xff=r.META.get('HTTP_X_FORWARDED_FOR','')
+        if xff:
+            parts=[p.strip() for p in xff.split(',') if p.strip()]
+            if parts:
+                hops=max(1,int(getattr(settings,'TRUSTED_PROXY_HOPS',1)))
+                return parts[-hops] if len(parts)>=hops else parts[0]
+    return r.META.get('REMOTE_ADDR','')
+
+
+def _operacion_y_clave(r,ip):
+    path=r.path
+    if path=='/estado/':
+        cuenta=str(r.user.pk) if r.user.is_authenticated else ip
+        return 'estado',cuenta
+    if path=='/' and 'alta' in r.GET:
+        cuenta=r.POST.get('correo','').strip().lower() or ip
+        return 'alta',cuenta
+    if path=='/':
+        if r.user.is_authenticated:
+            return 'aula',str(r.user.pk)
+        cuenta=r.POST.get('username','').strip().lower() or ip
+        return 'login',cuenta
+    if path=='/verificar/':
+        token=r.POST.get('token','').strip()
+        return 'verificar',('tok',token) if token else ip
+    if path.startswith('/clave/'):
+        segs=path.strip('/').split('/')
+        uid=segs[1] if len(segs)>1 else ip
+        return 'clave',uid
+    if path=='/rectoria/login/':
+        cuenta=r.POST.get('username','').strip().lower() or ip
+        return 'rectoria_login',cuenta
+    if path in ('/salir/','/rectoria/logout/'):
+        return 'salir',str(r.user.pk) if r.user.is_authenticated else ip
+    if path.startswith('/rectoria/'):
+        return 'rectoria_admin',str(r.user.pk) if r.user.is_authenticated else ip
+    if path.startswith('/control/'):
+        return 'control',str(r.user.pk) if r.user.is_authenticated else ip
+    op=path.strip('/').split('/')[0] or 'otro'
+    if r.user.is_authenticated:
+        return op,str(r.user.pk)
+    cuenta=next((r.POST.get(x,'').strip().lower() for x in ['username','correo','email'] if r.POST.get(x)),ip)
+    return op,cuenta
+
 
 class Control:
     def __init__(self,get_response): self.get_response=get_response
     def __call__(self,r):
-        from .seguridad import limite,Factor
+        from .seguridad import limite,limite_memoria,Factor
         from django.shortcuts import redirect
         staff=r.user.is_authenticated and r.user.is_staff
-        if r.method=='POST' or r.path=='/estado/':
-            cuenta=str(r.user.pk) if r.user.is_authenticated else next((r.POST.get(x,'').strip().lower() for x in ['username','correo','email'] if r.POST.get(x)), '-')
-            ip=r.META.get('REMOTE_ADDR','')
-            op='alta' if 'alta' in r.GET else r.path.split('/')[1]
-            cap={'alta':5,'factor':6,'reenviar':3,'recuperar':4,'evaluar':8,'estado':24,'rectoria':60 if staff else 8}.get(op,40 if r.user.is_authenticated else 10)
-            if not limite((op,cuenta),cap,60 if op!='reenviar' else 900) or (not r.user.is_authenticated and not limite(('red',op,ip),600,60)):
+        if r.path=='/estado/':
+            ip=_cliente_ip(r)
+            cuenta=str(r.user.pk) if r.user.is_authenticated else ip
+            if not limite_memoria(('estado',cuenta),30,60):
+                return HttpResponse('Demasiados intentos. Esperá antes de reintentar.',status=429)
+        elif r.method=='POST':
+            ip=_cliente_ip(r)
+            op,cuenta=_operacion_y_clave(r,ip)
+            ventana=900 if op=='reenviar' else 60
+            cap_cuenta={
+                'alta':5,
+                'login':10,
+                'verificar':6,
+                'clave':6,
+                'factor':6,
+                'reenviar':3,
+                'recuperar':4,
+                'evaluar':8,
+                'salir':30,
+                'rectoria_login':8,
+                'rectoria_admin':120 if staff else 8,
+                'control':60 if staff else 8,
+                'aula':60,
+            }.get(op,40 if r.user.is_authenticated else 10)
+            cap_ip={
+                'alta':120,
+                'login':200,
+                'verificar':300,
+                'clave':120,
+                'reenviar':60,
+                'recuperar':60,
+                'rectoria_login':30,
+                'salir':300,
+            }.get(op,600)
+            if not limite((op,cuenta),cap_cuenta,ventana) or (not r.user.is_authenticated and not limite(('red',op,ip),cap_ip,60)):
                 return HttpResponse('Demasiados intentos. Esperá antes de reintentar.',status=429)
         if staff and r.path.startswith(('/rectoria/','/control/')) and r.path!='/rectoria/logout/':
             f=Factor.objects.filter(usuario=r.user).values_list('version',flat=True).first()
             if not f or str(f)!=r.session.get('factor'):return redirect('/factor/')
         if r.user.is_authenticated and not r.user.is_staff:
             from .models import Inscripcion
-            if not Inscripcion.objects.filter(usuario=r.user,estado='Confirmada').exists():
+            inscripcion=Inscripcion.objects.filter(usuario=r.user,estado='Confirmada').first()
+            if not inscripcion:
                 logout(r)
                 return HttpResponse('Cuenta sin inscripción activa.',status=403)
+            r._inscripcion=inscripcion
         if r.path.startswith(('/rectoria/','/control/')) and r.user.is_authenticated and not r.user.is_staff:
             return HttpResponse(status=403)
         return self.get_response(r)
-

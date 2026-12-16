@@ -135,11 +135,21 @@ STATIC_ROOT=BASE_DIR/'staticfiles'
 MIDDLEWARE.insert(1,'whitenoise.middleware.WhiteNoiseMiddleware')
 
 LIVE=os.getenv('AADS_ENV')=='production'
+TRUST_PROXY=LIVE or os.getenv('AADS_TRUST_PROXY')=='1'
+TRUSTED_PROXY_HOPS=int(os.getenv('AADS_TRUSTED_PROXY_HOPS','1'))
+ASYNC_EMAIL=os.getenv('AADS_ASYNC_EMAIL','1' if LIVE else '0')=='1'
 EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend'
 if os.getenv('PGDATABASE'):
-    DATABASES={'default':dict(ENGINE='django.db.backends.postgresql',NAME=os.environ['PGDATABASE'],
-      HOST=os.environ['PGHOST'],PORT=os.getenv('PGPORT','5432'),USER=os.environ['PGUSER'],
-      PASSWORD=os.environ['PGPASSWORD'],OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer',**({'sslrootcert':os.environ['PGSSLROOTCERT']} if LIVE else {})})}
+    DATABASES={'default':dict(
+      ENGINE='django.db.backends.postgresql',
+      NAME=os.environ['PGDATABASE'],
+      HOST=os.environ['PGHOST'],
+      PORT=os.getenv('PGPORT','5432'),
+      USER=os.environ['PGUSER'],
+      PASSWORD=os.environ['PGPASSWORD'],
+      CONN_MAX_AGE=int(os.getenv('PG_CONN_MAX_AGE','60')),
+      CONN_HEALTH_CHECKS=True,
+      OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer',**({'sslrootcert':os.environ['PGSSLROOTCERT']} if LIVE else {})})}
 if LIVE:
     if not os.getenv('PGDATABASE') or len(SECRET_KEY)<50: raise RuntimeError('Revisar PostgreSQL y secreto')
     ALLOWED_HOSTS=[os.environ['AADS_HOST']]
