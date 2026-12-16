@@ -40,3 +40,32 @@ class Queue(TestCase):
         self.assertEqual(len(mail.outbox),1)
         self.assertIn('/clave/',mail.outbox[0].body)
         self.assertFalse(CorreoSaliente.objects.exclude(cuerpo='').exists())
+
+    @override_settings(STAGING=True,TEST_MAILBOX='test@example.invalid')
+    def test_preview_rejects_extra_recipients(self):
+        from .delivery import PreviewSMTP
+        from django.core.mail import EmailMessage
+        m=EmailMessage(to=['test@example.invalid'],bcc=['other@example.invalid'])
+        with self.assertRaises(PermissionError):
+            PreviewSMTP().send_messages([m])
+
+    @patch.dict(os.environ, CRON_SECRET='c'*48)
+    def test_cron_recovers_reset_and_scrubs(self):
+        from django.utils.timezone import now
+        from datetime import timedelta
+        u=User.objects.create_user('test@example.invalid','test@example.invalid','Password-de-prueba!')
+        Inscripcion.objects.create(usuario=u,correo=u.email)
+        path='/interno/cron/'
+        auth={'HTTP_AUTHORIZATION':'Bearer '+'c'*48}
+        self.assertEqual(self.client.get(path).status_code,403)
+        self.assertEqual(self.client.post(path,**auth).status_code,405)
+        self.client.post('/recuperar/',{'email':u.email})
+        with patch('aula.seguridad.send_mail',side_effect=TimeoutError):
+            self.assertEqual(self.client.get(path,**auth).json()['reintento'],1)
+        old=now()-timedelta(minutes=3)
+        CorreoSaliente.objects.update(estado='Enviando',actualizado=old,siguiente_intento=old)
+        self.assertEqual(self.client.get(path,**auth).json()['aceptado'],1)
+        self.client.post('/recuperar/',{'email':u.email})
+        CorreoSaliente.objects.filter(estado='Pendiente').update(expira_en=old)
+        self.assertEqual(self.client.get(path,**auth).json()['expirado'],1)
+        self.assertFalse(CorreoSaliente.objects.exclude(cuerpo='').exists())

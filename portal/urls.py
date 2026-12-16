@@ -5,11 +5,11 @@ from aula.views import inicio, salir, guia
 urlpatterns=[path('favicon.ico',RedirectView.as_view(url='/static/mark.svg')),path('rectoria/',admin.site.urls),path('',inicio),path('salir/',salir),path('guia/',guia)]
 
 from django.contrib.auth import views as auth
-from aula.transactional import ConfirmarClave,Recuperacion,worker
+from aula.transactional import ConfirmarClave,Recuperacion,worker,cron
 from aula.views import examen,vivo,verificar
 urlpatterns+=[
  path('estado/',vivo),path('evaluar/',examen),path('validar/<uuid:codigo>/',verificar),
- path('interno/correos/',worker),
+ path('interno/correos/',worker),path('interno/cron/',cron),
  path('recuperar/',auth.PasswordResetView.as_view(form_class=Recuperacion,template_name='clave.html',email_template_name='correo.txt',success_url='/enviado/')),
  path('enviado/',auth.PasswordResetDoneView.as_view(template_name='clave.html')),
  path('clave/<uidb64>/<token>/',ConfirmarClave.as_view(template_name='clave.html',success_url='/'),name='password_reset_confirm')]

@@ -80,19 +80,23 @@ def _ejecutar_trabajo_reclamado(job_id):
     with transaction.atomic():
         qs=CorreoSaliente.objects.select_for_update().select_related('inscripcion')
         job=qs.filter(pk=job_id).first()
-        if not job or job.estado!='Pendiente' or job.siguiente_intento>ahora:
+        if not job or job.estado!='Pendiente' or (job.siguiente_intento>ahora and job.expira_en>ahora):
             return 'ignorado'
         if job.expira_en<=ahora:
+            job.cuerpo=''
             job.estado='Expirado'
             job.ultimo_error='Ventana de 30 minutos vencida antes del envío.'
-            job.save(update_fields=['estado','ultimo_error','actualizado'])
+            job.save(update_fields=['estado','ultimo_error','actualizado','cuerpo'])
             Inscripcion.objects.filter(pk=job.inscripcion_id,nonce=job.nonce,estado='Pendiente').update(envio='Expirado')
             return 'expirado'
         target='Confirmada' if job.tipo=='clave' else 'Pendiente'
         if job.inscripcion.estado!=target or job.inscripcion.nonce!=job.nonce:
             job.estado='Obsoleto'
-            job.save(update_fields=['estado','actualizado'])
+            job.cuerpo=''
+            job.save(update_fields=['estado','actualizado','cuerpo'])
             return 'obsoleto'
+        if settings.STAGING and job.destinatario!=settings.TEST_MAILBOX:
+            return 'ignorado'
         job.estado='Enviando'
         job.save(update_fields=['estado','actualizado'])
         claim=job.actualizado
@@ -126,10 +130,11 @@ def _ejecutar_trabajo_reclamado(job_id):
         prox=ahora2+timedelta(seconds=backoff)
         if job.intentos>=job.max_intentos or prox>=job.expira_en:
             job.estado='Fallido'
+            job.cuerpo=''
         else:
             job.estado='Pendiente'
             job.siguiente_intento=prox
-        job.save(update_fields=['estado','intentos','ultimo_error','siguiente_intento','actualizado'])
+        job.save(update_fields=['estado','intentos','ultimo_error','siguiente_intento','actualizado','cuerpo'])
         Inscripcion.objects.filter(pk=ins_id,nonce=nonce,estado='Pendiente').update(envio='Error de envío')
         return 'fallido' if job.estado=='Fallido' else 'reintento'
 
@@ -138,8 +143,11 @@ def procesar_outbox(limite_lote=50):
     ahora=now()
     resumen={'aceptado':0,'reintento':0,'fallido':0,'obsoleto':0,'expirado':0}
     # Cada entrega reclama su propia fila. No reservar lotes durante la espera SMTP.
-    ids=list(CorreoSaliente.objects.filter(estado='Pendiente',siguiente_intento__lte=ahora)
-             .order_by('siguiente_intento','pk').values_list('pk',flat=True)[:limite_lote])
+    jobs=CorreoSaliente.objects.filter(estado='Pendiente').filter(
+        Q(siguiente_intento__lte=ahora) | Q(expira_en__lte=ahora))
+    if settings.STAGING:
+        jobs=jobs.filter(Q(destinatario=settings.TEST_MAILBOX) | Q(expira_en__lte=ahora))
+    ids=list(jobs.order_by('siguiente_intento','pk').values_list('pk',flat=True)[:limite_lote])
     for jid in ids:
         st=_ejecutar_trabajo_reclamado(jid)
         if st in resumen:

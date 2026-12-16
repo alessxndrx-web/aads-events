@@ -190,6 +190,16 @@ if LIVE:
     if STAGING:
         EMAIL_DISPATCH_MODE='outbox'
         EMAIL_BACKEND='aula.delivery.RestrictedBackend'
+        if os.getenv('SMTP_PASSWORD') and TEST_MAILBOX:
+            EMAIL_BACKEND='aula.delivery.PreviewSMTP'
+            EMAIL_HOST=os.getenv('SMTP_HOST','smtp.gmail.com')
+            EMAIL_HOST_USER=os.getenv('SMTP_USER',TEST_MAILBOX)
+            EMAIL_HOST_PASSWORD=os.environ['SMTP_PASSWORD']
+            DEFAULT_FROM_EMAIL=os.getenv('SMTP_FROM',TEST_MAILBOX)
+            EMAIL_PORT=587
+            EMAIL_USE_TLS=True
+            EMAIL_TIMEOUT=7
+            EMAIL_DISPATCH_MODE='sync'
     else:
         EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend'
         EMAIL_HOST=os.environ['SMTP_HOST']
