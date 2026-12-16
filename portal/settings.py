@@ -152,7 +152,8 @@ VERCEL=os.getenv('VERCEL')=='1'
 if VERCEL and (not STAGING or os.getenv('VERCEL_ENV')!='preview'):
     raise RuntimeError('Solo preview privada autorizada')
 if LIVE:
-    os.environ.setdefault('PGSSLROOTCERT','system')
+    import certifi
+    os.environ.setdefault('PGSSLROOTCERT',certifi.where())
     if VERCEL:
         os.environ['PG_CONN_MAX_AGE']='0'
 TRUSTED_PROXY_NETS=_parse_proxy_nets(os.getenv('AADS_TRUSTED_PROXIES',''))

@@ -148,7 +148,7 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
     env['AADS_TRUSTED_PROXY_HOPS'] = '1'
     env['AADS_EMAIL_DISPATCH_MODE'] = 'sync'
     proc = subprocess.Popen(cmd, env=env, cwd=ROOT,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                            stdout=subprocess.DEVNULL, stderr=None)
     base_url = f'http://127.0.0.1:{port}'
     # Wait for server ready
     ready = False
@@ -162,7 +162,7 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
             time.sleep(0.25)
     if not ready:
         proc.terminate()
-        err = proc.communicate(timeout=5)[1].decode(errors='ignore')
+        err = proc.wait(timeout=5)
         raise RuntimeError(f"Server {server_name} failed to start: {err}")
 
     p_server = psutil.Process(proc.pid)
@@ -202,7 +202,7 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
             total_reqs = len(all_rows)
             errors = [r for r in all_rows if not r[2]]
             err_429 = sum(1 for r in errors if r[3] == 429)
-            err_5xx = sum(1 for r in errors if r[3] >= 500 or r[3] < 0)
+            err_5xx = sum(1 for r in errors if r[3] >= 500)
 
             ops = {}
             for op_name in ['alta', 'verificar', 'login', 'nav_inicio', 'nav_lab', 'guardar', 'polling']:
@@ -220,7 +220,7 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
                 'rps': round(total_reqs / wall, 2) if wall > 0 else 0,
                 'errors': len(errors),
                 'err_429': err_429,
-                'err_5xx': err_5xx,
+                'err_5xx': err_5xx, 'transport_errors': sum(r[3] < 0 for r in errors),
                 'rss_mb': rss_mb,
                 'cpu_s': cpu_sec,
                 'cpu_pct': cpu_pct,
@@ -230,11 +230,16 @@ def run_benchmark(server_name, cmd, port, concurrency_levels):
                 'new_intentos': after_int - before_int,
                 'ops': ops,
             }
+            from aula.models import CorreoSaliente
+            stage['pending_mail']=CorreoSaliente.objects.filter(estado__in=['Pendiente','Enviando']).count()
             summary['stages'].append(stage)
             print(f"[{server_name}] users={n} wall={stage['wall_s']}s rps={stage['rps']} err={stage['errors']}(429:{err_429},5xx:{err_5xx}) "
                   f"RSS={rss_mb}MB CPU={cpu_pct}% PG={max_pg_total}(act:{max_pg_active}) "
                   f"alta_p95={ops['alta']['p95']}ms login_p95={ops['login']['p95']}ms nav_p95={ops['nav_lab']['p95']}ms guardar_p95={ops['guardar']['p95']}ms poll_p95={ops['polling']['p95']}ms",
                   flush=True)
+            if errors or after_int-before_int!=n or after_ins-before_ins!=n or stage['pending_mail']:
+                print('Detención por errores o flujo incompleto',flush=True)
+                break
     finally:
         proc.terminate()
         try:
@@ -269,6 +274,6 @@ if __name__ == '__main__':
             cmd = [guni, '--bind=127.0.0.1:8895', '--workers=4', '--worker-class=sync', 'portal.wsgi:application']
         else:
             cmd = [py, '-m', 'waitress', '--listen=127.0.0.1:8895', '--threads=4', 'portal.wsgi:application']
-        res = run_benchmark(srv, cmd, 8895, [1, 5, 10, 25, 50] if '--extended' in sys.argv else [1, 5, 10])
+        res = run_benchmark(srv, cmd, 8895, [1, 5, 10, 25, 50, 100] if '--extended' in sys.argv else [1, 5, 10])
         with open('bench_progressive.json', 'w') as f:
             json.dump(res, f, indent=2)
