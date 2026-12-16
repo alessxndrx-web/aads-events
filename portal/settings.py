@@ -61,6 +61,7 @@ TEMPLATES = [
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
+                'aula.context.environment',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
             ],
@@ -144,7 +145,15 @@ def _parse_proxy_nets(raw):
         nets.append(ipaddress.ip_network(val,strict=False))
     return tuple(nets)
 
-LIVE=os.getenv('AADS_ENV')=='production'
+STAGING=os.getenv('AADS_ENV')=='staging'
+LIVE=STAGING or os.getenv('AADS_ENV')=='production'
+VERCEL=os.getenv('VERCEL')=='1'
+if VERCEL and (not STAGING or os.getenv('VERCEL_ENV')!='preview'):
+    raise RuntimeError('Solo preview privada autorizada')
+if LIVE:
+    os.environ.setdefault('PGSSLROOTCERT','system')
+    if VERCEL:
+        os.environ['PG_CONN_MAX_AGE']='0'
 TRUSTED_PROXY_NETS=_parse_proxy_nets(os.getenv('AADS_TRUSTED_PROXIES',''))
 TRUSTED_PROXY_HOPS=max(1,int(os.getenv('AADS_TRUSTED_PROXY_HOPS','1')))
 EMAIL_DISPATCH_MODE=os.getenv('AADS_EMAIL_DISPATCH_MODE','sync')
@@ -163,19 +172,31 @@ if os.getenv('PGDATABASE'):
       OPTIONS={'sslmode':'verify-full' if LIVE else 'prefer',**({'sslrootcert':os.environ['PGSSLROOTCERT']} if LIVE else {})})}
 if LIVE:
     if not os.getenv('PGDATABASE') or len(SECRET_KEY)<50: raise RuntimeError('Revisar PostgreSQL y secreto')
-    ALLOWED_HOSTS=[h.strip() for h in os.environ['AADS_HOST'].split(',') if h.strip()]
+    ALLOWED_HOSTS=[os.environ['VERCEL_URL']] if VERCEL else [
+        h.strip() for h in os.environ['AADS_HOST'].split(',') if h.strip()]
+    if not ALLOWED_HOSTS or any(h.startswith('.') or '*' in h for h in ALLOWED_HOSTS):
+        raise RuntimeError('Se requieren hosts explícitos')
+    SECURE_CONTENT_TYPE_NOSNIFF=True
+    SECURE_REFERRER_POLICY='no-referrer'
+    SESSION_COOKIE_SAMESITE='Lax'
+    SESSION_COOKIE_NAME='__Host-aads'
+    CSRF_COOKIE_NAME='__Host-aads-csrf'
     SESSION_COOKIE_SECURE=CSRF_COOKIE_SECURE=SECURE_SSL_REDIRECT=True
-    if TRUSTED_PROXY_NETS or os.getenv('AADS_TRUST_PROXY_SSL')=='1':
+    if VERCEL or os.getenv('AADS_TRUST_PROXY_SSL')=='1':
         SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO','https')
     SECURE_HSTS_SECONDS=3600
-    EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend'
-    EMAIL_HOST=os.environ['SMTP_HOST']
-    EMAIL_PORT=587
-    EMAIL_USE_TLS=True
-    EMAIL_HOST_USER=os.environ['SMTP_USER']
-    EMAIL_HOST_PASSWORD=os.environ['SMTP_PASSWORD']
-    DEFAULT_FROM_EMAIL=os.environ['SMTP_FROM']
-    EMAIL_TIMEOUT=8
+    if STAGING:
+        EMAIL_DISPATCH_MODE='outbox'
+        EMAIL_BACKEND='aula.delivery.RestrictedBackend'
+    else:
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend'
+        EMAIL_HOST=os.environ['SMTP_HOST']
+        EMAIL_PORT=587
+        EMAIL_USE_TLS=True
+        EMAIL_HOST_USER=os.environ['SMTP_USER']
+        EMAIL_HOST_PASSWORD=os.environ['SMTP_PASSWORD']
+        DEFAULT_FROM_EMAIL=os.environ['SMTP_FROM']
+        EMAIL_TIMEOUT=8
 PASSWORD_RESET_TIMEOUT=1800
 
 MIDDLEWARE.append('aula.middleware.Control')
@@ -189,3 +210,11 @@ if LIVE:
     MFA_KEY=os.environ['MFA_KEY']
     DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS']=True
     DATABASES['default']['OPTIONS']['prepare_threshold']=None
+
+if LIVE:
+    from cryptography.fernet import Fernet
+    Fernet(MFA_KEY)
+    if MFA_KEY==SECRET_KEY:
+        raise RuntimeError('Se requieren claves independientes')
+if VERCEL:
+    STORAGES['staticfiles']={'BACKEND':'django.contrib.staticfiles.storage.StaticFilesStorage'}

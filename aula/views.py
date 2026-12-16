@@ -33,6 +33,9 @@ class Alta(forms.ModelForm):
         labels={'nombre':'Nombre completo','publicidad':'Quiero recibir información de futuros cursos (opcional)'}
     def clean_correo(self):
         value=self.cleaned_data['correo'].lower()
+        from django.conf import settings
+        if settings.STAGING and not value.endswith('@example.invalid'):
+            raise forms.ValidationError('Solo direcciones sintéticas @example.invalid en esta vista previa.')
         if len(value)>150 or User.objects.filter(username__iexact=value).exists():
             raise forms.ValidationError('Revisá el correo o recuperá el acceso.')
         return value

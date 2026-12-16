@@ -3,7 +3,7 @@
 <title>{% block title %}Masterclass de hacking ético{% endblock %} · AADS</title>
 <script src="{% static 'theme.js' %}"></script><link rel="stylesheet" href="{% static 'events.css' %}">
 <script defer src="{% static 'reloj.js' %}"></script></head>
-<body><a href="#contenido" class="skip">Saltar al contenido</a>
+<body>{% if staging %}<div class="notice">Ensayo privado · Solo datos sintéticos · Sin entrega SMTP</div>{% endif %}<a href="#contenido" class="skip">Saltar al contenido</a>
 <header>{% if not user.is_authenticated %}<div class="dark"><div class="bar">Masterclass · Hacking ético en la era de la IA · Domingo 20 dic 2026
 <a href="/#masterclass">14:00 Nicaragua · Google Meet →</a></div></div>{% endif %}
 <div class="nav"><div class="row"><a class="brand" href="/">AADS<b>.</b></a><span class="sub">Academy of Applied Digital Sciences</span></div>
