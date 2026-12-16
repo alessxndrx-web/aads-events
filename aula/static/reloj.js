@@ -64,3 +64,4 @@ if(el('room')){
   el('matches').textContent=rows.filter(row=>!row.hidden).length+' fichas visibles'
  }
 }
+if(el('print'))el('print').onclick=()=>window.print()

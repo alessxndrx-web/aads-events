@@ -1,6 +1,6 @@
-{% if resultado %}<h2>Evaluación · {{resultado.puntos}}/3</h2>{% elif evento.evaluacion %}<article><h2>Evaluación final</h2>Completá primero las tres fichas. Un solo envío.
+<section class="box narrow">{% if resultado %}<h2>Evaluación · {{resultado.puntos}}/3</h2>{% elif evento.evaluacion %}<article><h2>Evaluación final</h2>Completá primero las tres fichas. Un solo envío.
 <form action="/evaluar/" method="post">{% csrf_token %}
-<label>¿Una coincidencia demuestra causalidad?<select name="a"><option value="0">Sí</option><option value="1">No</option></select></label>
-<label>¿Verificarías el servicio después de corregirlo?<select name="b"><option value="0">Sí</option><option value="1">No</option></select></label>
-<label>¿Un resumen de IA sustituye la evidencia?<select name="c"><option value="0">Sí</option><option value="1">No</option></select></label>
-<button>Enviar evaluación</button></form></article>{% else %}<h2>Evaluación cerrada</h2>{% endif %}
+<label>¿Una coincidencia demuestra causalidad?<select required name="a"><option value="">Elegí una respuesta</option><option value="0">Sí</option><option value="1">No</option></select></label>
+<label>¿Verificarías el servicio después de corregirlo?<select required name="b"><option value="">Elegí una respuesta</option><option value="0">Sí</option><option value="1">No</option></select></label>
+<label>¿Un resumen de IA sustituye la evidencia?<select required name="c"><option value="">Elegí una respuesta</option><option value="0">Sí</option><option value="1">No</option></select></label>
+<button>Enviar evaluación</button></form></article>{% else %}<h2>Evaluación cerrada</h2>{% endif %}</section>
