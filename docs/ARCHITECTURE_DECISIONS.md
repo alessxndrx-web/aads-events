@@ -1,0 +1,11 @@
+# Decisiones de Events · 15 diciembre 2026
+
+Base limpia en 22a3ea7e3f5d77aae8275a1c4bb37f673969ccb4. El original de Claude se consultó en lectura. Se observaron las 30 entradas locales ya recuperadas en 5092106. Sin evidencia de base institucional en ejecución. El modelo EventRegistration y la ruta de alta existen en fuente y carecen de conexión verificada. No se consultaron filas de producción ni se importaron personas.
+
+1. Conservamos el módulo masterclass. Core es NestJS, TypeScript, Prisma, PostgreSQL y Valkey. Events es Python 3.12, Django 5.2 y WhiteNoise para estáticos. Waitress es el servidor WSGI que entrega peticiones al proceso Django, compatible con el ensayo en Windows y un servicio persistente. No sustituye el proxy HTTPS ni la base de datos.
+2. SQLite queda para desarrollo. PostgreSQL requiere una base segregada y PGSSLROOTCERT en producción. Un único evento por instalación. Sin ejecución de código educativo ni servicios comerciales de IA.
+3. bab768a implementa inscripciones e intentos. Identificador externo = codigo UUID, evento = masterclass del 20/12/26, persona = correo normalizado sujeto a verificación, experienceLevel = experiencia. Estado, fecha, consentimiento y publicidad viajan separados. No inferir isMinor de la declaración 13+. Antes de importar aplicar conciliación manual por evento y persona, resolver minoría de edad y contratos, y probar la importación en una copia. No copiar contraseñas. Las cuentas antiguas por alias no pueden entrar al portal nuevo.
+4. 7814477 añade aula y control. CASOS define versiones, fuentes y decisiones. Intento guarda la evidencia y la explicación privada. Avance es único por usuario, laboratorio y versión. Resultado conserva el primer envío. Control cada 15 segundos, con aviso ante cambios si se está escribiendo. La corrección automática no interpreta la razón escrita.
+5. 936da37 y dddbc18 consolidan pruebas y exportación. El repositorio privado de Events recibe solo el subdirectorio del servicio y ocho informes. El historial completo permanece en la rama local feat/events-1.1. No mezclar con Lab Engine.
+
+Verificación final del original en cc496f6. Al expandir los directorios de las 30 entradas se obtuvieron 44 archivos locales modificados o nuevos. Comparación SHA-256 contra la copia de trabajo, cero diferencias.

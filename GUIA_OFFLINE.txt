@@ -1,0 +1,42 @@
+AADS · 20 diciembre 2026 · 14:00 Nicaragua · 3 horas
+Plan sin conexión. Usá el enlace de Meet que envió el instructor en privado. Si no hay conexión, anotá tu código institucional y la hora. Para cada decisión indicá opción, fuente numerada y una razón. Entregá en privado al instructor al recuperar conexión.
+
+Método. Separá lo observado de la explicación. Para una tasa dividí casos afectados entre casos observados en el mismo intervalo. Para priorizar revisá impacto actual, autorización y validación posterior. En un resumen de IA separá hechos, hipótesis y frases ambiguas.
+
+LAB-001 · Security Operations Center
+Ordená los hechos y distinguí observaciones de hipótesis.
+1. 09:01 · Aula 7 informa que su pantalla quedó en blanco.
+2. 09:02 · Monitor web registra 12 respuestas 503 de 20 solicitudes.
+3. 09:04 · Operaciones confirma mantenimiento de la aplicación desde las 09:00.
+4. 09:06 · El monitor registra 20 respuestas 200 de 20 solicitudes.
+¿Qué proporción de solicitudes falló a las 09:02?
+12 % / 60 % / 40 %
+¿Qué anotás en el informe?
+Ataque confirmado / Interrupción coincidente con mantenimiento, causa por confirmar / Pérdida de datos
+
+LAB-003 · Prioridad de correcciones
+Planificá la corrección de avisos ya evaluados por el proveedor.
+1. Aviso A · Alta · Servicio de matrículas en uso. Corrección aprobada y copia verificada.
+2. Aviso B · Media · Equipo retirado y desconectado. Revisión programada.
+3. Política del ejercicio · Priorizar impacto actual y exigir validación posterior.
+¿Qué trabajo va primero?
+Aplicar A en la ventana autorizada / Atender B y aplazar A / Cerrar ambos avisos
+¿Qué permite cerrar A?
+Descargar el paquete / Avisar al equipo / Registrar versión corregida y prueba funcional satisfactoria
+
+LAB-005 · AI Security Analyst
+Contrastá un resumen generado con las fuentes disponibles.
+1. Fuente 1 · Soporte recibió tres reportes de lentitud.
+2. Fuente 2 · El servicio se recuperó a las 10:15. No hay datos sobre la causa.
+3. Resumen de IA simulado · “Tres cuentas sufrieron robo de datos. El incidente terminó a las 10:15”.
+4. Revisión · «La causa pudo ser mantenimiento» es una hipótesis sin confirmación.
+¿Qué afirmación carece de evidencia?
+Hubo tres reportes / Ocurrió robo de datos / El servicio se recuperó
+¿Qué resumen aprobás?
+Tres reportes de lentitud. Servicio recuperado a las 10:15. Causa pendiente. / Tres víctimas confirmadas / Sin incidentes
+¿Cómo tratás la hipótesis de mantenimiento?
+Como causa verificada / Como posibilidad sin confirmar / Como imposibilidad
+¿Qué significa «terminó» en el resumen?
+Es ambiguo / Investigación cerrada / Datos restaurados
+
+Evaluación. Explicá si una coincidencia demuestra causalidad, cómo verificar una corrección y por qué contrastar los resúmenes con las fuentes.
