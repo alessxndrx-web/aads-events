@@ -78,7 +78,7 @@ class ConcurrenciaRealPostgreSQL(TransactionTestCase):
         def confirmar_uno(tok):
             try:
                 c = Client(REMOTE_ADDR='198.51.100.77')
-                return c.post('/verificar/', {'token': tok}).status_code
+                return c.post('/verificar/', {'token': tok,'new_password1':'OtraPruebaLarga72!','new_password2':'OtraPruebaLarga72!'}).status_code
             finally:
                 connections.close_all()
         with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
@@ -93,7 +93,7 @@ class ConcurrenciaRealPostgreSQL(TransactionTestCase):
         def confirmar_mismo(i):
             try:
                 c = Client(REMOTE_ADDR=f'198.51.100.{i+100}')
-                return c.post('/verificar/', {'token': tok_race}).status_code
+                return c.post('/verificar/', {'token': tok_race,'new_password1':'OtraPruebaLarga72!','new_password2':'OtraPruebaLarga72!'}).status_code
             finally:
                 connections.close_all()
         with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:

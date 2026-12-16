@@ -14,7 +14,6 @@ from .catalogo import CASOS
 
 from django.db import transaction
 from django.contrib.auth.models import User
-from django.contrib.auth.password_validation import validate_password
 from .models import Inscripcion,Intento,Resultado,Certificado
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
@@ -26,9 +25,8 @@ class Alta(forms.ModelForm):
             raise forms.ValidationError('La inscripción de menores queda pendiente de autorización institucional.')
         return 'adulto'
 
-    edad=forms.BooleanField(label='Confirmo que tengo al menos 13 años.')
+    edad=forms.BooleanField(label='Confirmo que tengo al menos 18 años.')
     acepto=forms.BooleanField(label='Acepto las condiciones de participación y privacidad MC-2026-v1.')
-    clave=forms.CharField(widget=forms.PasswordInput,label='Contraseña (mínimo 10 caracteres)',min_length=10,validators=[validate_password])
     class Meta:
         model=Inscripcion
         fields=['nombre','correo','pais','experiencia','franja','publicidad']
@@ -41,7 +39,7 @@ class Alta(forms.ModelForm):
     def registrar(self):
         obj=self.save(commit=False)
         obj.usuario=User(username=obj.correo,email=obj.correo)
-        obj.usuario.set_password(self.cleaned_data['clave'])
+        obj.usuario.set_unusable_password()
         obj.estado='Pendiente'
         with transaction.atomic():
             obj.usuario.save()

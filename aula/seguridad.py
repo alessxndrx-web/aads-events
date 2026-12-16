@@ -14,7 +14,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect,render
 from django.utils.crypto import salted_hmac
 from django.utils.timezone import now
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST,require_http_methods
 from .models import CorreoSaliente,Factor,Inscripcion,Limite
 
 OUTBOX_TTL_SECONDS=1800
@@ -185,15 +185,26 @@ def reenviar(request):
     messages.info(request,'Si hay una solicitud pendiente, recibirás otro enlace.')
     return redirect('/')
 
+@require_http_methods(['GET','POST'])
 def verificar(request):
     if request.method=='GET':return render(request,'verificar.html')
     try:
         pk,n=signing.loads(request.POST.get('token',''),salt='alta',max_age=1800)
     except signing.BadSignature:return HttpResponse('Enlace inválido o vencido.',status=400)
+    from django.contrib.auth.forms import SetPasswordForm
+    ins=Inscripcion.objects.select_related('usuario').filter(pk=pk,estado='Pendiente',nonce=n,usuario__is_staff=False,usuario__is_superuser=False).first()
+    if not ins:
+        return HttpResponse('Enlace utilizado o reemplazado.',status=400)
+    form=SetPasswordForm(ins.usuario,request.POST)
+    if not form.is_valid():
+        return render(request,'verificar.html',{'form':form,'token':request.POST['token']},status=400)
+    # Argon2 fuera de la transacción. Sólo el ganador del cambio de nonce guarda.
+    user=form.save(commit=False)
     with transaction.atomic():
         updated=Inscripcion.objects.filter(pk=pk,estado='Pendiente',nonce=n).update(verificado=now(),estado='Confirmada',nonce=uuid.uuid4())
         if not updated:
             return HttpResponse('Enlace utilizado o reemplazado.',status=400)
+        user.save(update_fields=['password'])
         CorreoSaliente.objects.filter(inscripcion_id=pk,estado__in=['Pendiente','Enviando']).update(estado='Obsoleto',actualizado=now())
     messages.success(request,'Correo verificado e inscripción confirmada. Iniciá sesión.')
     return redirect('/')
