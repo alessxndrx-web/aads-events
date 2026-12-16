@@ -145,6 +145,7 @@ def _parse_proxy_nets(raw):
         nets.append(ipaddress.ip_network(val,strict=False))
     return tuple(nets)
 
+TEST_MAILBOX=os.getenv('AADS_TEST_MAILBOX','').strip().lower()
 STAGING=os.getenv('AADS_ENV')=='staging'
 LIVE=STAGING or os.getenv('AADS_ENV')=='production'
 VERCEL=os.getenv('VERCEL')=='1'

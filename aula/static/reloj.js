@@ -29,7 +29,7 @@ if(el('estado')){
  delay=15000
  el('aviso').textContent=next.aviso
  el('instrucciones').textContent=next.instrucciones
- if(['labs','evaluacion','sala','meet'].some(k=>JSON.stringify(next[k])!==JSON.stringify(old[k]))){
+ if(['fase','labs','evaluacion','sala','meet'].some(k=>JSON.stringify(next[k])!==JSON.stringify(old[k]))){
  if(!dirty)location.reload()
  else el('cambio').innerHTML='Hay cambios en la sala. Guardá tu respuesta y <a href="/">actualizá el recorrido</a>.'
  }else el('cambio').textContent=''
