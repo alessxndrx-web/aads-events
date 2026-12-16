@@ -10,7 +10,7 @@ from django.http import HttpResponse, JsonResponse
 from django.template.loader import render_to_string
 from django.utils.timezone import now
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .models import CorreoSaliente, Inscripcion
 from .seguridad import _ejecutar_trabajo_reclamado, procesar_outbox
@@ -60,8 +60,16 @@ class Recuperacion(PasswordResetForm):
 @csrf_exempt
 @require_POST
 def worker(request):
-    # Autenticación de servicio independiente de cookies y sesiones.
-    key = os.getenv('AADS_WORKER_SECRET','')
+    return _drain(request, 'AADS_WORKER_SECRET')
+
+
+@require_GET
+def cron(request):
+    return _drain(request, 'CRON_SECRET')
+
+
+def _drain(request, variable):
+    key = os.getenv(variable,'')
     auth = request.headers.get('Authorization','')
     if len(key)<32 or not secrets.compare_digest(auth.encode(), ('Bearer '+key).encode()):
         return HttpResponse(status=403)
