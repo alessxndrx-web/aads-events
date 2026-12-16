@@ -1,0 +1,273 @@
+{
+  "deployment": "dpl_B2ewcXt1fHrTnFjSvoF21p2vsVwP",
+  "host": "aads-events-staging-kq2blfsuh-alessandros-projects-ec113cf8.vercel.app",
+  "revision": "520fb954e6b8f3efaa032149e36327f7d2d2427b",
+  "tree": "6e4e50af286fc022f55538bf913f8c249a051541",
+  "source": "0212c2166eadfd4139f74b35020c06f5452ffd320708d74d42091c93c1944f41",
+  "files": [
+    {
+      "path": "src/.python-version",
+      "uid": "2c561ed018185a0ab382c0d28e718aa1debe8756"
+    },
+    {
+      "path": "src/aula/__init__.py",
+      "uid": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    },
+    {
+      "path": "src/aula/management/__init__.py",
+      "uid": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    },
+    {
+      "path": "src/aula/management/commands/__init__.py",
+      "uid": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    },
+    {
+      "path": "src/aula/management/commands/factor.py",
+      "uid": "7e0800d2c49958c38d76d8bd355346e22ea6809b"
+    },
+    {
+      "path": "src/aula/management/commands/procesar_correos.py",
+      "uid": "6568e37a844512a2055a483b4d0402a70f8c4b17"
+    },
+    {
+      "path": "src/aula/migrations/__init__.py",
+      "uid": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    },
+    {
+      "path": "src/aula/migrations/0001_initial.py",
+      "uid": "283a94c70ba412abacbe8483f006e6c3dc2d95fc"
+    },
+    {
+      "path": "src/aula/migrations/0002_evento.py",
+      "uid": "ccce7ae4595454c1599eeab791d6ed1ddba49125"
+    },
+    {
+      "path": "src/aula/migrations/0003_incidencia_evento_aviso_evento_evaluacion_and_more.py",
+      "uid": "fabbe2bbd1ca0717810d0c3af8a0472942d6e85d"
+    },
+    {
+      "path": "src/aula/migrations/0004_limite_inscripcion_envio_inscripcion_franja_and_more.py",
+      "uid": "8f750ae9c4aee415daf35f67f9a185ac897257b7"
+    },
+    {
+      "path": "src/aula/migrations/0005_correosaliente.py",
+      "uid": "a3978699713a960da5e78d5cbbaef36ab82e3404"
+    },
+    {
+      "path": "src/aula/migrations/0006_tipo_correo.py",
+      "uid": "3d8fe1d43508a5ceeb0d4fd63137545806a73b03"
+    },
+    {
+      "path": "src/aula/migrations/0007_fase_evento.py",
+      "uid": "721beacb10118b4447baa6eec98d795a9baf723e"
+    },
+    {
+      "path": "src/aula/admin.py",
+      "uid": "fee13a4764f853dab27b366ab7815470b013ca61"
+    },
+    {
+      "path": "src/aula/apps.py",
+      "uid": "fe1095c3f11991273c3b1736aefddd4c96ffd134"
+    },
+    {
+      "path": "src/aula/catalogo.py",
+      "uid": "0c564cf4559d775e0d0df253103bd81cfe56d135"
+    },
+    {
+      "path": "src/aula/context.py",
+      "uid": "7e00a25abb70a889d4f014686fc64e1347965c01"
+    },
+    {
+      "path": "src/aula/delivery.py",
+      "uid": "4769c71d07e555f64d93563f1098ba63fbb839b8"
+    },
+    {
+      "path": "src/aula/middleware.py",
+      "uid": "db9028c69bbf46bb985f7d9dac521417a74db237"
+    },
+    {
+      "path": "src/aula/models.py",
+      "uid": "f7c81dd3625aa6d8705d0741fdc006c6f1200384"
+    },
+    {
+      "path": "src/aula/seguridad.py",
+      "uid": "82fc259493a8e9a31dd794ea2ea60b8abf939088"
+    },
+    {
+      "path": "src/aula/static/aula.css",
+      "uid": "79dac6a508608ecef9e0df944e37b2cfabd3651a"
+    },
+    {
+      "path": "src/aula/static/confirmar.js",
+      "uid": "ec3b62d035b2590acd19303abd6a5156a43fae40"
+    },
+    {
+      "path": "src/aula/static/events.css",
+      "uid": "0f82a94b115306631bc9150a57020aac245b0b22"
+    },
+    {
+      "path": "src/aula/static/jetbrains-mono-LICENSE.txt",
+      "uid": "4d9569f16d2d9e3d7d4232633dab58ffee4019b9"
+    },
+    {
+      "path": "src/aula/static/jetbrains-mono.woff2",
+      "uid": "e7277e714521ceb5f174cc9879b51e0f4aa69753"
+    },
+    {
+      "path": "src/aula/static/mark.svg",
+      "uid": "647adf0ed9b494208f23e59ebb6d0e0426c705fc"
+    },
+    {
+      "path": "src/aula/static/onest-LICENSE.txt",
+      "uid": "5b9801dee053c382203cb8d5f4969afca86f14b0"
+    },
+    {
+      "path": "src/aula/static/onest.woff2",
+      "uid": "44aca66be9fd737cb1f0ed135fe3da85e9661bb0"
+    },
+    {
+      "path": "src/aula/static/rectoria.css",
+      "uid": "5eb0de01c5f699f2d6d7f1c202b3ad019ed0086c"
+    },
+    {
+      "path": "src/aula/static/reloj.js",
+      "uid": "cc2e2cc30efa030715589d139fc370223f5f5351"
+    },
+    {
+      "path": "src/aula/static/theme.js",
+      "uid": "f96665415be8653709d460294bc3136cd03451a3"
+    },
+    {
+      "path": "src/aula/templates/base.html",
+      "uid": "e63cc83f050c8301e8b4a2060f5d7941a1b20a4b"
+    },
+    {
+      "path": "src/aula/templates/campus.html",
+      "uid": "7f920c7e0fb81c9e64dbff660e204cb47f9d85e9"
+    },
+    {
+      "path": "src/aula/templates/clave.html",
+      "uid": "77f91d9477e405d4a9b394be468b48ed0a45072c"
+    },
+    {
+      "path": "src/aula/templates/correo.txt",
+      "uid": "2fc7bb6f69a9f971888b9dab031acd390e4fb94d"
+    },
+    {
+      "path": "src/aula/templates/diploma.html",
+      "uid": "81f39d2d0921ec43c6e5e28021a555afd76b5e63"
+    },
+    {
+      "path": "src/aula/templates/exam.html",
+      "uid": "75d37d57465e9b92ebda3277d5b9bb50e221c56c"
+    },
+    {
+      "path": "src/aula/templates/factor.html",
+      "uid": "cc5975362360a86f792d9d1760e9c89633cbeac1"
+    },
+    {
+      "path": "src/aula/templates/index.html",
+      "uid": "eaba9ad1766fb39f9a4df4b786f839d5fc1ccb62"
+    },
+    {
+      "path": "src/aula/templates/portal.html",
+      "uid": "505694c99d3c2c6afa8ce47b773cd37a651ffdcb"
+    },
+    {
+      "path": "src/aula/templates/resumen.html",
+      "uid": "9d193714883ce76b45da41fabaac0247f229e865"
+    },
+    {
+      "path": "src/aula/templates/roadmap.html",
+      "uid": "e65c66433a1fecbcadb8bb5d54343e4659b1e561"
+    },
+    {
+      "path": "src/aula/templates/room.html",
+      "uid": "d6efba582a0cf33976c8b867ada8b5a0d4b8de64"
+    },
+    {
+      "path": "src/aula/templates/validar.html",
+      "uid": "d452e8c126e1b8bceb9e04562a8d20579ae011f2"
+    },
+    {
+      "path": "src/aula/templates/verificar.html",
+      "uid": "ad3a1448e189e12db9f5a37f6a6a42925e62822b"
+    },
+    {
+      "path": "src/aula/tests.py",
+      "uid": "d0c80be962a29c8823d0fdcb933d1e59f6ed8922"
+    },
+    {
+      "path": "src/aula/tests_adversarial.py",
+      "uid": "712b3b26f50566f01f1351aece1261bef5183a59"
+    },
+    {
+      "path": "src/aula/tests_concurrencia.py",
+      "uid": "6a31e669dce6214cff6c118d6db84db8ed31ae07"
+    },
+    {
+      "path": "src/aula/tests_delivery.py",
+      "uid": "63a430e2bd49d87d40434c80bbc9630ec3e90785"
+    },
+    {
+      "path": "src/aula/tests_integridad.py",
+      "uid": "e97a6a4478748bf4dd65c081f970cfb97db3c80a"
+    },
+    {
+      "path": "src/aula/tests_release.py",
+      "uid": "70687edc4ae4537a41ea379889f4b72a6505134d"
+    },
+    {
+      "path": "src/aula/transactional.py",
+      "uid": "38294041976ab1368ece7b3826bdfd83a4e08c12"
+    },
+    {
+      "path": "src/aula/views.py",
+      "uid": "21da8387d76126b19ebb45a1bdaf4dcb8e3ed3e9"
+    },
+    {
+      "path": "src/portal/__init__.py",
+      "uid": "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+    },
+    {
+      "path": "src/portal/asgi.py",
+      "uid": "bfcd26a0eeac96838e67a1ad5389649d570e9588"
+    },
+    {
+      "path": "src/portal/revision.py",
+      "uid": "409f8beaca83676d1d0587f29d998e494f7a22f2"
+    },
+    {
+      "path": "src/portal/settings.py",
+      "uid": "7ed10044a5861fd9c0d670981de69d2d40be9c57"
+    },
+    {
+      "path": "src/portal/urls.py",
+      "uid": "423cdb005d2fbbc9ca7f056c01ed256f3811b34a"
+    },
+    {
+      "path": "src/portal/wsgi.py",
+      "uid": "4d6e6e0354337c0e55b306e3eda3feaa4e46d6ae"
+    },
+    {
+      "path": "src/build.sh",
+      "uid": "2dbf74855a8ec28793f2f42ed3e6d764d0cf3f8b"
+    },
+    {
+      "path": "src/manage.py",
+      "uid": "f653fa3634d0ebf5299693e62aff4ababffa0c28"
+    },
+    {
+      "path": "src/requirements.txt",
+      "uid": "2c57ce7a56b8598168be943c8d6f08001d7a375b"
+    },
+    {
+      "path": "src/vercel.json",
+      "uid": "abf7258c551e0ebabeb3e8e42470c32a6429009a"
+    }
+  ],
+  "buildOutput": {
+    "path": "out/django",
+    "type": "lambda"
+  }
+}
