@@ -15,7 +15,13 @@ class Flujo(TestCase):
         data['edad']='on'
         self.assertEqual(self.client.post('/?alta',data).status_code,302)
         token=mail.outbox[-1].body.split('#')[-1]
-        self.assertEqual(self.client.post('/verificar/',dict(token=token)).status_code,302)
+        self.assertFalse(User.objects.get().has_usable_password())
+        self.assertEqual(self.client.post('/verificar/',dict(token=token)).status_code,400)
+        self.assertEqual(self.client.post('/verificar/',dict(token=token,new_password1=p,new_password2='otra')).status_code,400)
+        anterior=p
+        p=secrets.token_urlsafe(20)
+        self.assertEqual(self.client.post('/verificar/',dict(token=token,new_password1=p,new_password2=p)).status_code,302)
+        self.assertFalse(User.objects.get().check_password(anterior))
         self.assertEqual(self.client.post('/verificar/',dict(token=token)).status_code,400)
         self.assertContains(self.client.get('/'),'confirmada')
         self.client.post('/salir/')
@@ -210,7 +216,7 @@ class Fase12Validacion(TestCase):
             self.assertEqual(r.status_code,302)
             tokens.append(mail.outbox[-1].body.split('#')[-1])
         for tok in tokens:
-            r=self.client.post('/verificar/',dict(token=tok),REMOTE_ADDR='198.51.100.50')
+            r=self.client.post('/verificar/',dict(token=tok,new_password1='OtraPruebaLarga72!',new_password2='OtraPruebaLarga72!'),REMOTE_ADDR='198.51.100.50')
             self.assertEqual(r.status_code,302)
         self.assertEqual(Inscripcion.objects.filter(estado='Confirmada').count(),15)
 

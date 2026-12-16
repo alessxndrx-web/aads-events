@@ -42,10 +42,10 @@ class AdversarialQA(TestCase):
         ins = Inscripcion.objects.get()
         self.assertEqual(ins.correo, 'juana.perez@example.invalid')
         # Pendiente no puede iniciar sesión antes de verificar
-        self.assertEqual(self.client.post('/', {'username': ins.correo, 'password': pw}).status_code, 403)
+        self.assertEqual(self.client.post('/', {'username': ins.correo, 'password': pw}).status_code, 200)
         # Confirmar correo
         tok = mail.outbox[-1].body.split('#')[-1]
-        self.assertEqual(self.client.post('/verificar/', {'token': tok}).status_code, 302)
+        self.assertEqual(self.client.post('/verificar/', {'token': tok,'new_password1':pw,'new_password2':pw}).status_code, 302)
         # Iniciar sesión en dos clientes (sesión previa activa)
         c1 = Client()
         c2 = Client()
