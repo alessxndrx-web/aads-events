@@ -59,3 +59,14 @@ progress{display:block;width:100%;height:10px}
 @media(max-width:930px){.hero,.rail{grid-template-columns:1fr}.hero svg{display:none}
 .campusnav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--v2-line);z-index:4;justify-content:space-evenly;gap:0;padding-bottom:env(safe-area-inset-bottom)}
 .campusnav a{font-size:clamp(.68rem,3vw,.9rem);padding:16px 3px}main{padding-bottom:86px}html{scroll-padding-bottom:85px}}
+
+.spine{border-left:2px solid var(--v2-line);margin-left:14px;padding-left:28px;list-style:none;counter-reset:stage}
+.spine li{position:relative;margin:18px 0;counter-increment:stage}
+.spine li:before{position:absolute;content:counter(stage);left:-44px;top:25px;border-radius:50%;background:#a42e4d;color:white;text-align:center;width:30px;line-height:30px}
+.spine details[open]{border-color:var(--red)}.spine summary{padding:0}.spine h3{margin-bottom:8px}
+#room{align-items:start;margin-bottom:24px}#room[data-layout=read],#room[data-layout=evidence]{grid-template-columns:minmax(0,800px);justify-content:center}
+#room[data-layout=read] .terminal,#room[data-layout=evidence] article{display:none}
+.terminal input,.terminal button{color:var(--v2-ink)}
+blockquote{margin:14px 0;border-left:3px solid #87b1cc;padding:14px;background:#232a30}
+blockquote:has([aria-pressed=true]){border-color:#ff99b2}
+[data-mode][aria-pressed=true]{color:white;background:#a42e4d}
