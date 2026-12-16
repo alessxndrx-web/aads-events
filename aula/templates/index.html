@@ -9,9 +9,10 @@
 <p>Domingo 20 de diciembre · 14:00 a 17:00 en Nicaragua · Google Meet</p>
 {% if alta %}<ol><li>Registrá tu correo.</li><li>Abrí el enlace antes de 30 minutos y elegí tu contraseña.</li><li>Entrá al campus para consultar las actividades publicadas.</li></ol>
 {% else %}<p>Ingresá con el correo que confirmaste. El recorrido se reanuda en la primera decisión que te falta resolver.</p><p>Si el enlace venció, usá «Reenviar verificación».</p>{% endif %}
-<hr><p>Si perdés la conexión, anotá el código de la sala, tu fuente y tu razonamiento. Enviá la respuesta cuando vuelva la red.</p><a href="/guia/">Descargar guía sin conexión ↓</a></aside></section>
+<hr><p>Si perdés la conexión, anotá el código de la sala, tu fuente y tu razonamiento. Enviá la respuesta cuando vuelva la red.</p>La guía descargable está en el campus.</aside></section>
 {% else %}{% include 'portal.html' %}{% endif %}
 {% else %}<div class="wrap">{{estado|json_script:"estado"}}<p class="notice" id="aviso" role="status">{{evento.aviso}}</p><p id="instrucciones">{{evento.instrucciones}}</p><p id="cambio" role="status"></p>
+{% if evento.fase != 'activo' %}<p class="notice">{{evento.get_fase_display}}</p>{% endif %}
 {% if actual %}{% include 'room.html' %}
 {% elif 'certificado' in request.GET %}{% include 'diploma.html' %}
 {% elif 'evaluacion' in request.GET %}{% include 'exam.html' %}

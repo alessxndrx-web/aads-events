@@ -8,7 +8,7 @@ class Proteccion:
     def __call__(self,request):
         response=self.get_response(request)
         if not request.path.startswith('/static/'):
-            response['Cache-Control']='public, max-age=300' if request.path=='/guia/' and request.method=='GET' else 'private, no-store'
+            response['Cache-Control']='private, no-store'
         response['Content-Security-Policy']="default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:"
         return response
 
@@ -90,7 +90,13 @@ class Control:
         if r.path=='/estado/':
             ip=_cliente_ip(r)
             cuenta=str(r.user.pk) if r.user.is_authenticated else ip
-            if not limite_memoria(('estado',cuenta),30,60):
+            from django.conf import settings
+            if settings.LIVE:
+                from .seguridad import cupo_estado
+                allowed=cupo_estado(cuenta)
+            else:
+                allowed=limite_memoria(('estado',cuenta),30,60)
+            if not allowed:
                 return HttpResponse('Demasiados intentos. Esperá antes de reintentar.',status=429)
         elif r.method=='POST':
             ip=_cliente_ip(r)

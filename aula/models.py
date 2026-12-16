@@ -3,6 +3,10 @@ from django.contrib.auth.models import User
 from django.core.validators import RegexValidator
 
 class Evento(models.Model):
+    fase=models.CharField(max_length=12,default='activo',choices=[
+        ('preparacion','Preparación · sin prácticas'),('activo','En curso'),
+        ('lectura','Finalizado · solo lectura'),('cerrado','Finalizado · sin material')])
+
     sala = models.BooleanField(default=True)
     aviso = models.CharField(max_length=400,blank=True)
     instrucciones = models.TextField(blank=True)

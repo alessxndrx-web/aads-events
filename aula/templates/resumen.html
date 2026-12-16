@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block title %}Rectoría{% endblock %}{% block body %}
 <div class="wrap"><a href="/rectoria/">← Administración</a><h1>Panel de instructores</h1>
 <div class="hero dark"><div><small>Masterclass · 20 dic</small><h2>Control en vivo</h2>
-Sala {% if evento.sala %}abierta{% else %}cerrada{% endif %} · Meet {% if evento.meet %}configurado{% else %}pendiente{% endif %} · Evaluación {% if evento.evaluacion %}abierta{% else %}cerrada{% endif %}<p>{{evento.aviso}}</p>
+{{evento.get_fase_display}} · Sala {% if evento.sala and evento.fase == 'activo' %}abierta{% else %}cerrada{% endif %} · Meet {% if evento.meet %}configurado{% else %}pendiente{% endif %} · Evaluación {% if evento.evaluacion and evento.fase == 'activo' %}abierta{% else %}cerrada{% endif %}<p>{{evento.aviso}}</p>
 <a href="/rectoria/aula/evento/1/change/">Gestionar sala, avisos y evaluación →</a></div><div><h2>{{confirmadas}} / {{total}}</h2>Inscripciones confirmadas</div></div>
 <div class="rail"><section class="box"><h2>Seguimiento académico</h2>{{activos}} participantes con inicio de sesión en los últimos 15 minutos. Asistencia {{asistencia}} · Elegibles por asistencia {{elegibles}}
 <p>{% for p in paises %}{{p.pais}} · {{p.n}}　{% endfor %}</p>

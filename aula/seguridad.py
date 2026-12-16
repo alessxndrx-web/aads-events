@@ -245,3 +245,22 @@ def limpiar_limites(antiguedad_segundos=3600):
         Q(periodo__lt=corte_900)|Q(periodo__gt=10_000_000,periodo__lt=corte_60)
     ).delete()
     return eliminados
+
+
+def cupo_estado(cuenta):
+    # Bloques de cinco consultas por instancia. El presupuesto compartido
+    # concede como máximo seis bloques por identidad y minuto.
+    period=int(time.time())//60
+    key=f'poll:{period}:{digest(cuenta)}'
+    if cache.add(key,1,timeout=65):
+        number=1
+    else:
+        try:
+            number=cache.incr(key)
+        except ValueError:
+            return False
+    slot=(number-1)//5
+    marker=f'{key}:{slot}'
+    if (number-1)%5==0 and limite(('poll-block',cuenta),6,60):
+        cache.set(marker,True,timeout=65)
+    return bool(cache.get(marker))

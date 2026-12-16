@@ -34,12 +34,15 @@ class Alta(forms.ModelForm):
     def clean_correo(self):
         value=self.cleaned_data['correo'].lower()
         from django.conf import settings
-        if settings.STAGING and not value.endswith('@example.invalid'):
+        if settings.STAGING and not value.endswith('@example.invalid') and value!=settings.TEST_MAILBOX:
             raise forms.ValidationError('Solo direcciones sintéticas @example.invalid en esta vista previa.')
         if len(value)>150 or User.objects.filter(username__iexact=value).exists():
             raise forms.ValidationError('Revisá el correo o recuperá el acceso.')
         return value
+    @transaction.atomic
     def registrar(self):
+        if not Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first():
+            raise IntegrityError("Registro cerrado")
         obj=self.save(commit=False)
         obj.usuario=User(username=obj.correo,email=obj.correo)
         obj.usuario.set_unusable_password()
@@ -53,18 +56,38 @@ class Acceso(AuthenticationForm):
     username=forms.EmailField(label='Correo electrónico')
     def clean_username(self): return self.cleaned_data['username'].lower()
 
+def disponibilidad(e):
+    if e.fase!='activo':
+        e.sala=e.evaluacion=False
+    if e.fase in ('lectura','cerrado'):
+        e.abierto=False
+    return e
+
+
 def estado(evento=None,labs=None):
     e=evento or Evento.objects.get(pk=1)
     codigos=[lab.codigo for lab in labs] if labs is not None else list(Laboratorio.objects.filter(publicado=True).order_by('codigo').values_list('codigo',flat=True))
-    return dict(sala=e.sala,aviso=e.aviso,instrucciones=e.instrucciones,meet=e.meet if e.sala else '',evaluacion=e.evaluacion,labs=codigos)
+    disponibilidad(e)
+    if e.fase not in ('activo','lectura'):
+        codigos=[]
+    return dict(fase=e.fase,sala=e.sala,aviso=e.aviso,instrucciones=e.instrucciones,meet=e.meet if e.sala else '',evaluacion=e.evaluacion,labs=codigos)
 
 @login_required(login_url='/')
 def vivo(request):
     return JsonResponse(estado())
 
+@login_required(login_url='/?acceso')
 def guia(request):
+    if request.user.is_staff:
+        from .models import Factor
+        if not request.user.is_superuser or not Factor.objects.filter(usuario=request.user,version=request.session.get('factor')).exists():
+            return HttpResponse(status=403)
+    elif not Evento.objects.filter(pk=1,fase__in=['activo','lectura']).exists():
+        return HttpResponse(status=403)
+    disponibles=set(Laboratorio.objects.filter(publicado=True).values_list('codigo',flat=True))
     texto='AADS · Simulación sin conexión. Anotá código, decisión y evidencia.\n'
     for k,c in CASOS.items():
+        if k not in disponibles:continue
         texto+='\n'+k+' · '+c['titulo']+'\n'+c['objetivo']+'\n'+c['glosario']+'\n'+'\n'.join(c['datos'])+'\n'
         for q,ops,*_ in c['preguntas']:
             texto+=q+'\n'+' / '.join(ops)+'\n'
@@ -76,7 +99,7 @@ def salir(request):
     return redirect('/')
 
 def inicio(request):
-    evento=Evento.objects.get(pk=1)
+    evento=disponibilidad(Evento.objects.get(pk=1))
     if not request.user.is_authenticated:
         alta='alta' in request.GET and evento.abierto
         form=Alta(request.POST or None) if alta else Acceso(request,request.POST or None)
@@ -98,7 +121,7 @@ def inicio(request):
     if request.user.is_staff: return redirect('/rectoria/')
     registro=getattr(request,'_inscripcion',None) or get_object_or_404(Inscripcion,usuario=request.user,estado='Confirmada')
     labs=list(Laboratorio.objects.order_by('codigo'))
-    labs_publicados=[lab for lab in labs if lab.publicado]
+    labs_publicados=[lab for lab in labs if lab.publicado and evento.fase in ('activo','lectura')]
     requeridos=[(lab,CASOS[lab.codigo]) for lab in labs if lab.codigo in CASOS]
     avances={(a.laboratorio_id,a.version):a.paso for a in Avance.objects.filter(alumno=request.user)}
     ruta=[]
@@ -112,7 +135,7 @@ def inicio(request):
         messages.warning(request,'Actividad pausada. Elegí otra ficha.')
         return redirect('/')
     pregunta=None
-    if actual and actual['paso']<actual['total']:
+    if evento.fase=="activo" and actual and actual['paso']<actual['total']:
         pregunta=actual['c']['preguntas'][actual['paso']]
     if request.method=='POST':
         if not pregunta or request.POST.get('paso')!=str(actual['paso']): return HttpResponse(status=409)
@@ -124,6 +147,13 @@ def inicio(request):
             return HttpResponse('Elegí una fuente y justificá tu conclusión en 12 a 500 caracteres.',status=400)
         ok=int(opcion)==pregunta[2] and int(evidencia) in actual['c']['fuentes'][actual['paso']]
         with transaction.atomic():
+            # La pausa y la suspensión se serializan con la escritura.
+            if not Evento.objects.select_for_update().filter(pk=1,fase='activo').first():
+                return HttpResponse('La práctica no está activa.',status=409)
+            if not Laboratorio.objects.select_for_update().filter(pk=actual['lab'].pk,publicado=True).first():
+                return HttpResponse('Actividad pausada. Conservá tu respuesta.',status=409)
+            if not Inscripcion.objects.select_for_update().filter(usuario=request.user,estado='Confirmada').first():
+                return HttpResponse(status=403)
             a,_=Avance.objects.get_or_create(alumno=request.user,laboratorio=actual['lab'],version=actual['c']['version'])
             if not Avance.objects.filter(pk=a.pk,paso=actual['paso']).update(paso=F('paso')+int(ok),intentos=F('intentos')+1,actualizado=now()):
                 return HttpResponse(status=409)
@@ -141,7 +171,10 @@ def inicio(request):
 def examen(request):
     if not getattr(request,'_inscripcion',None):
         get_object_or_404(Inscripcion,usuario=request.user,estado='Confirmada')
-    if not Evento.objects.filter(pk=1,evaluacion=True).exists():return HttpResponse(status=403)
+    if not Evento.objects.select_for_update().filter(pk=1,evaluacion=True,fase='activo').first():
+        return HttpResponse(status=403)
+    if not Inscripcion.objects.select_for_update().filter(usuario=request.user,estado='Confirmada').first():
+        return HttpResponse(status=403)
     completos={(a.laboratorio.codigo,a.version):a.paso for a in Avance.objects.filter(alumno=request.user).select_related('laboratorio')}
     for k,c in CASOS.items():
         if completos.get((k,c['version']),0)<len(c['preguntas']):
