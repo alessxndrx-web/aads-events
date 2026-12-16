@@ -80,7 +80,7 @@ def _ejecutar_trabajo_reclamado(job_id):
     with transaction.atomic():
         qs=CorreoSaliente.objects.select_for_update().select_related('inscripcion')
         job=qs.filter(pk=job_id).first()
-        if not job or job.estado not in ('Pendiente','Enviando'):
+        if not job or job.estado!='Pendiente' or job.siguiente_intento>ahora:
             return 'ignorado'
         if job.expira_en<=ahora:
             job.estado='Expirado'
@@ -94,6 +94,7 @@ def _ejecutar_trabajo_reclamado(job_id):
             return 'obsoleto'
         job.estado='Enviando'
         job.save(update_fields=['estado','actualizado'])
+        claim=job.actualizado
         asunto,cuerpo,destinatario,ins_id,nonce=job.asunto,job.cuerpo,job.destinatario,job.inscripcion_id,job.nonce
 
     err=''
@@ -103,18 +104,19 @@ def _ejecutar_trabajo_reclamado(job_id):
             err='El transporte devolvió 0 mensajes aceptados.'
     except Exception as exc:
         ok=False
-        err=f'{type(exc).__name__}: {exc}'[:300]
+        err=type(exc).__name__
 
     ahora2=now()
     with transaction.atomic():
         job=CorreoSaliente.objects.select_for_update().select_related('inscripcion').filter(pk=job_id).first()
-        if not job:
+        if not job or job.estado!='Enviando' or job.actualizado!=claim:
             return 'ignorado'
         if ok:
             job.estado='Aceptado'
+            job.cuerpo=''
             job.intentos+=1
             job.ultimo_error=''
-            job.save(update_fields=['estado','intentos','ultimo_error','actualizado'])
+            job.save(update_fields=['estado','intentos','ultimo_error','actualizado','cuerpo'])
             Inscripcion.objects.filter(pk=ins_id,nonce=nonce).update(envio='Aceptado por transporte')
             return 'aceptado'
         job.intentos+=1
@@ -134,15 +136,9 @@ def procesar_outbox(limite_lote=50):
     _recuperar_trabajos_atorados()
     ahora=now()
     resumen={'aceptado':0,'reintento':0,'fallido':0,'obsoleto':0,'expirado':0}
-    with transaction.atomic():
-        qs=CorreoSaliente.objects.filter(estado='Pendiente',siguiente_intento__lte=ahora).order_by('siguiente_intento','pk')
-        if connection.features.has_select_for_update_skip_locked:
-            qs=qs.select_for_update(skip_locked=True)
-        else:
-            qs=qs.select_for_update()
-        ids=list(qs.values_list('pk',flat=True)[:limite_lote])
-        if ids:
-            CorreoSaliente.objects.filter(pk__in=ids).update(estado='Enviando',actualizado=ahora)
+    # Cada entrega reclama su propia fila. No reservar lotes durante la espera SMTP.
+    ids=list(CorreoSaliente.objects.filter(estado='Pendiente',siguiente_intento__lte=ahora)
+             .order_by('siguiente_intento','pk').values_list('pk',flat=True)[:limite_lote])
     for jid in ids:
         st=_ejecutar_trabajo_reclamado(jid)
         if st in resumen:
@@ -159,7 +155,7 @@ def enviar(request,r):
         ins.nonce=nonce
         ins.envio='En cola'
         ins.save(update_fields=['nonce','envio'])
-        CorreoSaliente.objects.filter(inscripcion=ins,estado__in=['Pendiente','Enviando']).update(estado='Obsoleto',actualizado=ahora)
+        CorreoSaliente.objects.filter(inscripcion=ins,estado__in=['Pendiente','Enviando']).update(estado='Obsoleto',cuerpo='',actualizado=ahora)
         token=signing.dumps([ins.pk,str(nonce)],salt='alta')
         url=request.build_absolute_uri('/verificar/')+'#'+token
         job=CorreoSaliente.objects.create(
@@ -205,7 +201,7 @@ def verificar(request):
         if not updated:
             return HttpResponse('Enlace utilizado o reemplazado.',status=400)
         user.save(update_fields=['password'])
-        CorreoSaliente.objects.filter(inscripcion_id=pk,estado__in=['Pendiente','Enviando']).update(estado='Obsoleto',actualizado=now())
+        CorreoSaliente.objects.filter(inscripcion_id=pk,estado__in=['Pendiente','Enviando']).update(estado='Obsoleto',cuerpo='',actualizado=now())
     messages.success(request,'Correo verificado e inscripción confirmada. Iniciá sesión.')
     return redirect('/')
 

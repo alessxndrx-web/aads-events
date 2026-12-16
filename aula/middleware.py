@@ -85,6 +85,8 @@ class Control:
         from .seguridad import limite,limite_memoria,Factor
         from django.shortcuts import redirect
         staff=r.user.is_authenticated and r.user.is_staff
+        if staff and r.path in ('/estado/','/evaluar/'):
+            return HttpResponse(status=403)
         if r.path=='/estado/':
             ip=_cliente_ip(r)
             cuenta=str(r.user.pk) if r.user.is_authenticated else ip
