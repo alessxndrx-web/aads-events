@@ -93,6 +93,7 @@ class Solicitud(models.Model):
 
 class CorreoSaliente(models.Model):
     ESTADOS=[(x,x) for x in ('Pendiente','Enviando','Aceptado','Obsoleto','Fallido','Expirado')]
+    tipo=models.CharField(max_length=12,choices=[('alta','Alta'),('clave','Recuperación')],default='alta')
     idempotencia=models.UUIDField(unique=True,editable=False)
     inscripcion=models.ForeignKey(Inscripcion,on_delete=models.CASCADE,related_name='correos_salientes')
     nonce=models.UUIDField(db_index=True)
