@@ -172,8 +172,14 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
                 st, _, dt = http_call(op, ip, 'GET', '/estado/')
                 samples.append(('polling', dt, st == 200, st))
 
+            if duration_s>=1800:
+                elapsed=duration_s-stop_at+time.perf_counter()
+                block=int(3*elapsed/duration_s)
+                if cycle%4!=1 or any(t<=elapsed<t+90 for t in [duration_s/3,2*duration_s/3]):
+                    time.sleep(4)
+                    continue
             # Abrir laboratorio
-            lab = labs[cycle % len(labs)]
+            lab = labs[min(block,2)] if duration_s>=1800 else labs[cycle % len(labs)]
             st, html, dt = http_call(op, ip, 'GET', f'/?lab={lab}')
             # Puede devolver 302 si el instructor pausó momentáneamente el lab
             samples.append(('nav_lab', dt, st in (200, 302), st))
@@ -182,7 +188,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
             case=CASOS[lab]
             step=step_by_lab[lab]
             shown=re.search(r'name="paso" value="(\d+)"',html)
-            if st == 200 and shown and step<len(case['preguntas']):
+            if (duration_s<1800 or elapsed-block*duration_s/3>=step*duration_s/22) and st == 200 and shown and step<len(case['preguntas']):
                 step=int(shown[1])
                 m = CSRF_RE.search(html)
                 if m:
@@ -200,7 +206,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
                             samples.append(('evaluacion',elapsed,status==302,status))
 
             # Simular recuperación de sesión (re-login de un subconjunto)
-            if cycle == 3 and idx % 6 == 0:
+            if cycle == 5 and idx % 6 == 0:
                 op = make_opener()
                 _, html_r, _ = http_call(op, ip, 'GET', '/?acceso')
                 mr = CSRF_RE.search(html_r)
@@ -217,24 +223,32 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
         ip = '198.51.100.250'
         op = make_opener()
         samples = []
-        # Login en /rectoria/login/ + MFA en /factor/
-        _, html, _ = http_call(op, ip, 'GET', '/rectoria/login/')
-        m = CSRF_RE.search(html)
-        csrf = m.group(1) if m else ''
-        st, _, dt = http_call(op, ip, 'POST', '/rectoria/login/', {
-            'csrfmiddlewaretoken': csrf, 'username': admin_user, 'password': pw, 'next': '/control/',
-        })
-        samples.append(('admin_login', dt, st == 302, st))
-        _, html, _ = http_call(op, ip, 'GET', '/factor/')
-        m = CSRF_RE.search(html)
-        csrf = m.group(1) if m else ''
-        st, _, dt = http_call(op, ip, 'POST', '/factor/', {
-            'csrfmiddlewaretoken': csrf, 'codigo': pyotp.TOTP(seed).now(),
-        })
-        samples.append(('admin_mfa', dt, st == 302, st))
+        def authenticate():
+            nonlocal op
+            op=make_opener()
+            # Login en /rectoria/login/ + MFA en /factor/
+            _, html, _ = http_call(op, ip, 'GET', '/rectoria/login/')
+            m = CSRF_RE.search(html)
+            csrf = m.group(1) if m else ''
+            st, _, dt = http_call(op, ip, 'POST', '/rectoria/login/', {
+                'csrfmiddlewaretoken': csrf, 'username': admin_user, 'password': pw, 'next': '/control/',
+            })
+            samples.append(('admin_login', dt, st == 302, st))
+            _, html, _ = http_call(op, ip, 'GET', '/factor/')
+            m = CSRF_RE.search(html)
+            csrf = m.group(1) if m else ''
+            st, _, dt = http_call(op, ip, 'POST', '/factor/', {
+                'csrfmiddlewaretoken': csrf, 'codigo': pyotp.TOTP(seed).now(),
+            })
+            samples.append(('admin_mfa', dt, st == 302, st))
 
+        authenticate()
+        refresh=time.perf_counter()+3300
         tick = 0
         while time.perf_counter() < stop_at:
+            if time.perf_counter()>=refresh:
+                authenticate()
+                refresh=time.perf_counter()+3300
             tick += 1
             st, _, dt = http_call(op, ip, 'GET', '/control/')
             samples.append(('admin_control', dt, st == 200, st))
@@ -250,6 +264,8 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
         return samples
 
     cpu_start = p_srv.cpu_times().user + p_srv.cpu_times().system
+    pending_peak=0
+    checkpoints=[]
     t0 = time.perf_counter()
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=n_users + 1) as pool:
@@ -262,6 +278,12 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
                     tot, act = pg_stats()
                     max_pg_total = max(max_pg_total, tot)
                     max_pg_active = max(max_pg_active, act)
+                    elapsed=time.perf_counter()-t0
+                    if elapsed>=len(checkpoints)*60:
+                        pending=CorreoSaliente.objects.filter(estado__in=['Pendiente','Enviando']).count()
+                        pending_peak=max(pending_peak,pending)
+                        checkpoints.append(dict(seconds=round(elapsed),rss_mb=round(rss,1),pg=tot,pending=pending))
+                        print('sample',checkpoints[-1],flush=True)
                 except Exception:
                     pass
                 time.sleep(0.25)
@@ -305,7 +327,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
         'pg_conns_max': max_pg_total,
         'pg_active_max': max_pg_active,
         'outbox_pending_end': CorreoSaliente.objects.filter(estado='Pendiente').count(),
-        'ops': ops,
+        'ops': ops, 'samples':checkpoints,'pending_peak_sampled':pending_peak,
     }
     from aula.models import Resultado
     report['evaluaciones_guardadas']=Resultado.objects.filter(alumno__username__in=[u[1] for u in users]).count()

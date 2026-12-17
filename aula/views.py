@@ -43,7 +43,7 @@ class Alta(forms.ModelForm):
             raise forms.ValidationError('Revisá el correo o recuperá el acceso.')
         return value
     @transaction.atomic
-    def registrar(self):
+    def registrar(self,request):
         if settings.MAIL_CLOSED or not Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first():
             raise IntegrityError("Registro cerrado")
         obj=self.save(commit=False)
@@ -53,7 +53,8 @@ class Alta(forms.ModelForm):
         with transaction.atomic():
             obj.usuario.save()
             obj.save()
-        return obj.usuario
+        from .seguridad import enviar
+        return enviar(request,obj,dispatch=False)
 
 class Acceso(AuthenticationForm):
     username=forms.EmailField(label='Correo electrónico')
@@ -111,12 +112,13 @@ def inicio(request):
         alta='alta' in request.GET and evento.abierto
         form=Alta(request.POST or None) if alta else Acceso(request,request.POST or None)
         if form.is_valid():
-            try: usuario=form.registrar() if alta else form.get_user()
+            try: usuario=form.registrar(request) if alta else form.get_user()
             except IntegrityError: form.add_error('correo','Revisá tu correo o recuperá el acceso.')
             else:
                 if alta:
-                    from .seguridad import enviar
-                    enviar(request,usuario.inscripcion)
+                    if settings.EMAIL_DISPATCH_MODE=='sync':
+                        from .seguridad import _ejecutar_trabajo_reclamado
+                        _ejecutar_trabajo_reclamado(usuario.pk)
                     messages.info(request,'Inscripción recibida. Revisá el correo para confirmar o solicitá un reenvío.')
                     return redirect('/')
                 if usuario.is_staff or not Inscripcion.objects.filter(usuario=usuario,estado='Confirmada').exists():

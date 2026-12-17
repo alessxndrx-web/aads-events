@@ -104,8 +104,17 @@ def _ejecutar_trabajo_reclamado(job_id):
             return 'obsoleto'
         if settings.STAGING and job.destinatario!=settings.TEST_MAILBOX:
             return 'ignorado'
+        if job.intentos>=job.max_intentos:
+            job.estado='Fallido'
+            job.ultimo_error='Límite de intentos tras interrupción'
+            job.cuerpo=''
+            job.save(update_fields=['estado','ultimo_error','cuerpo','actualizado'])
+            if job.tipo=='alta':
+                Inscripcion.objects.filter(pk=job.inscripcion_id,nonce=job.nonce).update(envio='Error de envío')
+            return 'fallido'
         job.estado='Enviando'
-        job.save(update_fields=['estado','actualizado'])
+        job.intentos+=1
+        job.save(update_fields=['estado','intentos','actualizado'])
         claim=job.actualizado
         asunto,cuerpo,destinatario,ins_id,nonce=job.asunto,job.cuerpo,job.destinatario,job.inscripcion_id,job.nonce
 
@@ -126,12 +135,10 @@ def _ejecutar_trabajo_reclamado(job_id):
         if ok:
             job.estado='Aceptado'
             job.cuerpo=''
-            job.intentos+=1
             job.ultimo_error=''
             job.save(update_fields=['estado','intentos','ultimo_error','actualizado','cuerpo'])
             Inscripcion.objects.filter(pk=ins_id,nonce=nonce,estado='Pendiente').update(envio='Aceptado por transporte')
             return 'aceptado'
-        job.intentos+=1
         job.ultimo_error=err
         backoff=min(OUTBOX_BASE_BACKOFF_SECONDS*(2**(job.intentos-1)),OUTBOX_MAX_BACKOFF_SECONDS)
         prox=ahora2+timedelta(seconds=backoff)
@@ -146,6 +153,7 @@ def _ejecutar_trabajo_reclamado(job_id):
         return 'fallido' if job.estado=='Fallido' else 'reintento'
 
 def procesar_outbox(limite_lote=50):
+    limite_lote=max(0,min(50,limite_lote))
     _recuperar_trabajos_atorados()
     ahora=now()
     resumen={'aceptado':0,'reintento':0,'fallido':0,'obsoleto':0,'expirado':0}
@@ -161,7 +169,7 @@ def procesar_outbox(limite_lote=50):
             resumen[st]+=1
     return resumen
 
-def enviar(request,r):
+def enviar(request,r,*,dispatch=True):
     ahora=now()
     nonce=uuid.uuid4()
     with transaction.atomic():
@@ -186,7 +194,7 @@ def enviar(request,r):
             siguiente_intento=ahora,
             expira_en=ahora+timedelta(seconds=OUTBOX_TTL_SECONDS),
         )
-    if getattr(settings,'EMAIL_DISPATCH_MODE','sync')=='sync':
+    if dispatch and getattr(settings,'EMAIL_DISPATCH_MODE','sync')=='sync':
         _ejecutar_trabajo_reclamado(job.pk)
     return job
 
