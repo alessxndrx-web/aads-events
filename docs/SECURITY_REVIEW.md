@@ -1,3 +1,16 @@
+# Verificación del 16 de diciembre de 2026
+
+Aplicación 4e53d7f7e030cdb7f3c71df8b1d7c673300cc070. PostgreSQL pasó las 54 pruebas. SQLite pasó 48 y omitió seis exclusivas de PostgreSQL. La prueba de red compartida es secuencial. Las seis de tests_concurrencia.py usan hilos y conexiones independientes para altas, confirmación, límite, reenvío, progreso y segundo factor.
+
+- Fuera de Vercel, solo aceptar el proxy inmediato si pertenece a un CIDR configurado. Para N saltos, validar la cadena y los intermediarios de confianza. Una cadena inválida o corta conserva la dirección inmediata. Se descarta X-Forwarded-Proto múltiple o de origen sin autorización antes de SecurityMiddleware. Configurar el borde para sobrescribir el esquema y restringir acceso directo.
+- En Vercel comprobar la dirección individual del borde y el esquema en Preview. Nunca definir VERCEL manualmente en un origen directo. La Preview privada observada sigue en 520fb954, READY con redirección anónima 302. Este cambio requiere un nuevo ensayo privado.
+- Alta y trabajo se confirman juntos. Cada reclamo consume intento incluso ante caída. El reemplazo invalida el enlace anterior, aunque un transporte ya iniciado podría entregar el mensaje viejo. SMTP aplazado. Aceptación por transporte no prueba recepción. Antes de habilitar altas comprobar recepción, caducidad, reenvío y recuperación con el buzón autorizado. Mantener protegido GET /interno/cron/ cada minuto y no registrar claves ni mensajes.
+- Pendientes enrolamiento del titular, recuperación privada y validación externa. Mantener cerrada la admisión.
+
+## Antecedentes
+
+---
+
 # Revisión Defensiva y Concurrencia — AADS Events (Fase 1.3)
 
 - **Fecha**: 15/12/2026

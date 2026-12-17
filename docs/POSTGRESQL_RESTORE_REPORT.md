@@ -1,3 +1,13 @@
+# Reproducción del 16 de diciembre de 2026
+
+En clúster PostgreSQL local desechable y vacío, configurar PGHOST=127.0.0.1, PGPORT, PGUSER, PGPASSWORD, AADS_EPHEMERAL_BENCH=yes y omitir AADS_ENV. Desde la raíz ejecutar python scripts/rehearse_restore.py con pg_dump y pg_restore de la versión del servidor en PATH. El script crea dos bases nuevas aleatorias y un directorio temporal. Carga datos sintéticos y ejecuta cert_pg_restore.py con la misma clave efímera. Verifica también relaciones de avances, nota y escritura nueva. Desechar el clúster local tras revisar el resultado. CI 49951432556 pasó esta ruta. El modo --template local comprobó clonación por separado.
+
+En las dos ramas sintéticas de Neon se verificaron UTF8, 25 migraciones, 3 avances, 2 certificados, un factor, dos trabajos pendientes y una nota por rama. Seis altas en origen y siete en destino por la escritura posterior. Son datos de la recuperación anterior. Sigue pendiente una nueva restauración administrada del candidato actual en destino vacío. No usar esas ramas para producción.
+
+## Antecedentes
+
+---
+
 # Certificación de Respaldo y Restauración PostgreSQL y UTF-8 — AADS Events (Fase 1.3)
 
 - **Fecha**: 15/12/2026
