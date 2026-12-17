@@ -31,6 +31,7 @@ GRANT INSERT ON django_admin_log,auth_user TO aads_runtime;
 GRANT UPDATE(password,last_login) ON auth_user TO aads_runtime;
 GRANT INSERT,UPDATE ON aula_inscripcion,aula_avance,aula_correosaliente,aula_resultado,
  aula_certificado,aula_incidencia,aula_limite,aula_intento,aula_solicitud TO aads_runtime;
+GRANT DELETE ON aula_limite TO aads_runtime;
 GRANT UPDATE ON aula_evento,aula_laboratorio TO aads_runtime;
 GRANT UPDATE(ultimo,reservas) ON aula_factor TO aads_runtime;
 CREATE TABLE public.aads_release(fingerprint text NOT NULL CHECK(fingerprint ~ '^[0-9a-f]{64}$'));

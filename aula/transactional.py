@@ -19,7 +19,19 @@ from .seguridad import _ejecutar_trabajo_reclamado, procesar_outbox
 from django.contrib.auth.views import PasswordResetConfirmView
 
 
+from django.contrib.auth.forms import SetPasswordForm
+
+
+class ClaveRestringida(SetPasswordForm):
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        if commit:
+            user.save(update_fields=['password'])
+        return user
+
+
 class ConfirmarClave(PasswordResetConfirmView):
+    form_class = ClaveRestringida
     @transaction.atomic
     def form_valid(self, form):
         response = super().form_valid(form)
