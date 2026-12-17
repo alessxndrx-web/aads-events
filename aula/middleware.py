@@ -6,6 +6,16 @@ from django.contrib.auth import logout
 class Proteccion:
     def __init__(self,get_response): self.get_response=get_response
     def __call__(self,request):
+        # SecurityMiddleware runs next. Never pass a client-supplied scheme.
+        if getattr(settings,'SECURE_PROXY_SSL_HEADER',None):
+            meta=request.META
+            proto=meta.pop('HTTP_X_FORWARDED_PROTO','')
+            try:
+                trusted=_es_proxy_confiable(ipaddress.ip_address(meta.get('REMOTE_ADDR','')))
+            except ValueError:
+                trusted=False
+            if (settings.VERCEL or trusted) and proto in ('https','http'):
+                meta['HTTP_X_FORWARDED_PROTO']=proto
         response=self.get_response(request)
         if not request.path.startswith('/static/'):
             response['Cache-Control']='private, no-store'
@@ -24,6 +34,13 @@ def _cliente_ip(r):
         remote_ip=ipaddress.ip_address(raw_remote)
     except ValueError:
         return 'invalid'
+    if settings.VERCEL:
+        # Managed runtime only. Require one address set by the Vercel edge.
+        value=r.META.get('HTTP_X_VERCEL_FORWARDED_FOR','').strip()
+        try:
+            return str(ipaddress.ip_address(value)) if '%' not in value else str(remote_ip)
+        except ValueError:
+            return str(remote_ip)
     if not _es_proxy_confiable(remote_ip):
         return str(remote_ip)
     xff=(r.META.get('HTTP_X_FORWARDED_FOR','') or '').strip()
@@ -32,7 +49,7 @@ def _cliente_ip(r):
     parsed=[]
     for part in xff.split(','):
         token=part.strip()
-        if not token:
+        if not token or '%' in token:
             return str(remote_ip)
         try:
             parsed.append(ipaddress.ip_address(token))
@@ -40,7 +57,9 @@ def _cliente_ip(r):
             return str(remote_ip)
     hops=max(1,int(getattr(settings,'TRUSTED_PROXY_HOPS',1)))
     idx=len(parsed)-hops
-    return str(parsed[idx] if idx>=0 else parsed[0])
+    if idx<0 or not all(_es_proxy_confiable(ip) for ip in parsed[idx+1:]):
+        return str(remote_ip)
+    return str(parsed[idx])
 
 
 def _operacion_y_clave(r,ip):

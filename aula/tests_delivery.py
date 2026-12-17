@@ -69,3 +69,40 @@ class Queue(TestCase):
         CorreoSaliente.objects.filter(estado='Pendiente').update(expira_en=old)
         self.assertEqual(self.client.get(path,**auth).json()['expirado'],1)
         self.assertFalse(CorreoSaliente.objects.exclude(cuerpo='').exists())
+
+    def test_interrupted_claim_budget(self):
+        from .seguridad import procesar_outbox
+        from django.utils.timezone import now
+        from datetime import timedelta
+        u=User.objects.create_user('qa@example.invalid','qa@example.invalid','password-example')
+        Inscripcion.objects.create(usuario=u,correo=u.email)
+        self.client.post('/recuperar/',{'email':u.email})
+        CorreoSaliente.objects.update(estado='Enviando',intentos=1,max_intentos=1,actualizado=now()-timedelta(minutes=3))
+        self.assertEqual(procesar_outbox()['fallido'],1)
+        self.assertFalse(CorreoSaliente.objects.get().cuerpo)
+        self.assertEqual(len(mail.outbox),0)
+
+    def test_failed_enqueue_rolls_back(self):
+        from django.db import IntegrityError
+        with patch('aula.seguridad.enviar',side_effect=IntegrityError):
+            self.client.post('/?alta',dict(correo='atomic@example.invalid',nombre='Ensayo',pais='NI',
+                experiencia='Inicial',edad='on',acepto='on',franja='adulto'))
+        self.assertFalse(User.objects.exists())
+        self.assertFalse(Inscripcion.objects.exists())
+
+    def test_proxy_chain(self):
+        import ipaddress
+        from django.test import RequestFactory
+        from django.http import HttpResponse
+        from .middleware import Proteccion,_cliente_ip
+        app=Proteccion(lambda r:HttpResponse(str(r.is_secure())))
+        with override_settings(TRUSTED_PROXY_NETS=(ipaddress.ip_network('10.0.0.0/24'),),
+                TRUSTED_PROXY_HOPS=2,SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO','https')):
+            for peer,xff,proto,ip,secure in [
+                ('192.0.2.3','192.0.2.8','https','192.0.2.3',False),
+                ('10.0.0.1','192.0.2.8','https,http','10.0.0.1',False),
+                ('10.0.0.1','192.0.2.8,192.0.2.9','http','10.0.0.1',False),
+                ('10.0.0.1','192.0.2.8,10.0.0.2','https','192.0.2.8',True)]:
+                r=RequestFactory().get('/',REMOTE_ADDR=peer,HTTP_X_FORWARDED_FOR=xff,HTTP_X_FORWARDED_PROTO=proto)
+                self.assertEqual(_cliente_ip(r),ip)
+                self.assertEqual(app(r).content,str(secure).encode())
