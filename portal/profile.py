@@ -9,18 +9,25 @@ def require(ok, label):
 
 
 def validate(env):
+    approved=env.get('AADS_VERCEL_PRODUCTION_HOST','')
     mode=env.get('AADS_ENV','development')
     require(mode in ('development','staging','production'), 'entorno')
     if 'VERCEL' in env or 'VERCEL_ENV' in env:
         require(env.get('VERCEL')=='1' and (mode,env.get('VERCEL_ENV')) in
                 [('staging','preview'),('production','production')], 'destino Vercel')
     if mode!='production':
-        require(not env.get('AADS_PRODUCTION_AUTH') and
+        require(not approved and not env.get('AADS_PRODUCTION_AUTH') and
                 env.get('PGDATABASE')!='aads_events_prod' and env.get('PGUSER')!='aads_runtime', 'mezcla')
         return mode
     host=env.get('AADS_HOST','')
-    require(re.fullmatch(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',host)
-            and not host.endswith(('.invalid','.local','.test','.vercel.app','.localhost'))
+    if host.endswith('.vercel.app') or approved:
+        require(approved==host and (
+                    (env.get('DJANGO_SETTINGS_MODULE')=='portal.maintenance' and 'VERCEL' not in env)
+                    or (host==env.get('VERCEL_PROJECT_PRODUCTION_URL') and env.get('VERCEL_ENV')=='production'))
+                and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.vercel\.app',host)
+                and not any(x in host for x in ('-git-', 'preview','staging')), 'alias de producción')
+    require(host!='vercel.app' and re.fullmatch(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',host)
+            and not host.endswith(('.invalid','.local','.test','.localhost'))
             and 'staging' not in host, 'dominio')
     require(env.get('AADS_PRODUCTION_AUTH')=='release@'+host, 'autorización')
     require(not any(env.get(k) for k in ('AADS_TEST_MAILBOX','AADS_EPHEMERAL_BENCH','AADS_TRUSTED_PROXIES','AADS_EMAIL_DISPATCH_MODE')), 'ensayo o proxy')
