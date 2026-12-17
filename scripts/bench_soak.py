@@ -139,11 +139,47 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
             st, txt = -1, str(e)
         return st, txt, (time.perf_counter() - t0) * 1000.0
 
+    from threading import Lock
+    from django.db.models import Sum
+    from aula.models import Avance, Resultado
+    lock=Lock()
+    observed=[]
+    class Samples(list):
+        def append(self, item):
+            with lock:
+                observed.append(item)
+            super().append(item)
+
+    def checkpoint():
+        if not out_json:
+            return
+        with lock:
+            rows=observed.copy()
+        stats={}
+        for name in sorted({r[0] for r in rows}):
+            group=[r for r in rows if r[0]==name]
+            lat=[r[1] for r in group]
+            stats[name]=dict(n=len(group),errors=sum(not r[2] for r in group),
+                             p50=pct(lat,.50),p95=pct(lat,.95),p99=pct(lat,.99))
+        cpu=p_srv.cpu_times()
+        ids=[u[1] for u in users]
+        snap=dict(seconds=round(time.perf_counter()-t0,2),requests=len(rows),ops=stats,
+                  errors=sum(not r[2] for r in rows),peak_rss_mb=peak_rss_mb,
+                  cpu_s=round(cpu.user+cpu.system-cpu_start,2),pg_max=max_pg_total,
+                  pg_active_max=max_pg_active,pending_peak=pending_peak,
+                  evaluations=Resultado.objects.filter(alumno__username__in=ids).count(),
+                  decisions=Avance.objects.filter(alumno__username__in=ids).aggregate(n=Sum('paso'))['n'] or 0)
+        path=Path(out_json).resolve().with_suffix('.partial.jsonl')
+        with path.open('a',encoding='utf-8') as stream:
+            stream.write(json.dumps(snap)+'\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+
     def student_worker(item):
         idx, em, p = item
         ip = f'198.51.100.{(idx % 180) + 10}'
         op = make_opener()
-        samples = []
+        samples = Samples()
 
         # Login escalonado al inicio
         time.sleep((idx % 10) * 0.15)
@@ -222,7 +258,7 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
     def instructor_worker():
         ip = '198.51.100.250'
         op = make_opener()
-        samples = []
+        samples = Samples()
         def authenticate():
             nonlocal op
             op=make_opener()
@@ -283,10 +319,12 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
                         pending=CorreoSaliente.objects.filter(estado__in=['Pendiente','Enviando']).count()
                         pending_peak=max(pending_peak,pending)
                         checkpoints.append(dict(seconds=round(elapsed),rss_mb=round(rss,1),pg=tot,pending=pending))
+                        checkpoint()
                         print('sample',checkpoints[-1],flush=True)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    print('monitor_error',type(exc).__name__,flush=True)
                 time.sleep(0.25)
+            checkpoint()
             all_samples = sum((f.result() for f in futs), [])
     finally:
         wall = time.perf_counter() - t0
@@ -332,7 +370,10 @@ def run_soak(duration_s=45, n_users=30, out_json=None):
     from aula.models import Resultado
     report['evaluaciones_guardadas']=Resultado.objects.filter(alumno__username__in=[u[1] for u in users]).count()
     if out_json:
-        Path(out_json).write_text(json.dumps(report, indent=2), encoding='utf-8')
+        target=Path(out_json).resolve()
+        tmp=target.with_suffix('.tmp')
+        tmp.write_text(json.dumps(report,indent=2),encoding='utf-8')
+        tmp.replace(target)
     print(json.dumps(report, indent=2))
     connections.close_all()
 
