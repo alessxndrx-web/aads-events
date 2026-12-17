@@ -1,3 +1,23 @@
+# Ensayo local del 16 de diciembre de 2026 · parcial
+
+Aplicación y script en 4e53d7f7e030cdb7f3c71df8b1d7c673300cc070. En PostgreSQL local descartable, preparar PGHOST=127.0.0.1, PGPORT, PGUSER, PGPASSWORD y una PGDATABASE vacía cuyo nombre empiece por aads_qa_. Usar AADS_EPHEMERAL_BENCH=yes y AADS_SECRET aleatorio exclusivo, sin variables de despliegue. Instalar las dependencias del proyecto y las versiones del JSON adjunto. Ejecutar desde la raíz.
+
+```sh
+python manage.py migrate
+python manage.py test
+python scripts/bench_soak.py 10800 15 soak13final.json
+```
+
+Waitress local con cuatro hilos, 15 alumnos sintéticos y un instructor. El guion distribuye los tres laboratorios en bloques de una hora con dos pausas de 90 segundos, polling, guardados, evaluación y reautenticación. Consulta /control/ por HTTP. Cambia aviso y disponibilidad mediante ORM al principio, sin demostrar la pausa del laboratorio ocupado desde la interfaz. La sesión nueva simula pérdida de cookies, no un corte real de red. Alumnos precargados, sin volumen de correo. 
+
+Última muestra comprobada a los 5220 segundos. Los extractos y versiones están en benchmarks/partial_4e53d7f.json. Sin salida final verificada quedan pendientes duración completa, latencias, errores, máximos, CPU y evaluaciones persistidas. La memoria de una muestra no dimensiona Argon2id. No se ensayó en Vercel ni se presupone una solicitud por instancia. Sin aforo acreditado ni tasa sostenida de altas o logins. Solo tras autorizar apertura, observar 5 y luego 10 personas, deteniendo admisión ante errores, saturación o pérdida de progreso.
+
+## Archivo histórico del 15 de diciembre
+
+Conservar los resultados anteriores como referencias de sus entornos. Los nombres de los archivos históricos no permiten atribuir por sí solos cada ejecución a un árbol exacto. Las ráfagas no acreditan una clase de tres horas.
+
+---
+
 # Certificación de Capacidad y Carga — AADS Events (Fase 1.3)
 
 - **Fecha**: 15/12/2026
@@ -37,10 +57,10 @@ Simulación continua de **47.64 s** con **30 participantes sintéticos** (activi
 | `login` (30 escalonados) | 30 | 0 | 960.9 | 2120.1 | 2146.1 |
 
 ### Hallazgo crítico de memoria (Argon2id)
-El muestreo continuo durante el soak test demostró que `waitress --threads=4` alcanza **479.8 MB RSS pico** durante picos de autenticación Argon2id (frente a ~62 MB en reposo). Por ello, en cualquier instancia persistente de 512 MB RAM **no deben usarse 4 hilos concurrentes** (riesgo real de OOM kill; reducir a `--threads=2` o escalar RAM ≥ 1 GB). En entornos serverless con 1 solicitud por instancia (p. ej. Vercel Python Functions con 1024+ MB), los buffers de Argon2id no se apilan en paralelo dentro del mismo proceso.
+El muestreo continuo durante el soak test demostró que `waitress --threads=4` alcanza **479.8 MB RSS pico** durante picos de autenticación Argon2id (frente a ~62 MB en reposo). Por ello, en cualquier instancia persistente de 512 MB RAM **no deben usarse 4 hilos concurrentes** (riesgo real de OOM kill; reducir a `--threads=2` o escalar RAM ≥ 1 GB). En serverless medir concurrencia efectiva y memoria por instancia.
 
 ## 3. Criterio de capacidad final para el domingo 20/12/2026 (2:00 p. m., Nicaragua, 3 horas)
 La capacidad anunciada al público deberá ser estrictamente el **menor valor** entre:
-1. **Capacidad verificada de AADS Events en staging real** (actualmente acreditada localmente en 2 vCPU hasta 30–50 participantes con preinscripción y acceso escalonado; **sin acreditar aún en staging externo**).
+1. **Capacidad verificada de AADS Events en staging real** (pendiente de acreditar).
 2. **Capacidad audiovisual confirmada** de la edición real de Google Meet disponible (cuentas personales gratuitas limitan llamadas grupales a 60 minutos).
 3. **Capacidad operativa del instructor** para atender consultas en vivo durante 3 horas.

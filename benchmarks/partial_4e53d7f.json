@@ -1,0 +1,29 @@
+{
+  "commit": "4e53d7f7e030cdb7f3c71df8b1d7c673300cc070",
+  "complete_result_verified": false,
+  "os": "Windows",
+  "python": "3.12.10",
+  "logical_cpus": 4,
+  "ram_mb": 17011,
+  "versions": {
+    "django": "5.2.20",
+    "waitress": "3.0.2",
+    "psutil": "7.2.2",
+    "psycopg": "3.3.10",
+    "argon2-cffi": "25.1.0",
+    "pyotp": "2.12.5",
+    "cryptography": "51.0.1"
+  },
+  "log_excerpt": [
+    "Ran 54 tests in 39.293s",
+    "OK",
+    "sample {'seconds': 3180, 'rss_mb': 68.4, 'pg': 6, 'pending': 0}",
+    "sample {'seconds': 3240, 'rss_mb': 68.4, 'pg': 6, 'pending': 0}",
+    "sample {'seconds': 3300, 'rss_mb': 68.4, 'pg': 6, 'pending': 0}",
+    "sample {'seconds': 3360, 'rss_mb': 68.4, 'pg': 6, 'pending': 0}",
+    "sample {'seconds': 3420, 'rss_mb': 68.4, 'pg': 6, 'pending': 0}",
+    "sample {'seconds': 5100, 'rss_mb': 68.8, 'pg': 6, 'pending': 0}",
+    "sample {'seconds': 5160, 'rss_mb': 68.8, 'pg': 6, 'pending': 0}",
+    "sample {'seconds': 5220, 'rss_mb': 68.8, 'pg': 6, 'pending': 0}"
+  ]
+}

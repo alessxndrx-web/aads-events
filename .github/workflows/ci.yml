@@ -67,6 +67,8 @@ jobs:
         run: |
           createdb aads_qa_stress
           python scripts/check_isolation.py
+          export PATH="$(pg_config --bindir):$PATH"
+          python scripts/rehearse_restore.py
       - run: pip-audit -r requirements.txt -f json -o audit.json
       - uses: actions/upload-artifact@v4
         if: always()
