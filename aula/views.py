@@ -19,6 +19,10 @@ from .models import Inscripcion,Intento,Resultado,Certificado
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 
+class SinCupo(Exception):
+    pass
+
+
 class Alta(forms.ModelForm):
     franja=forms.ChoiceField(label='Edad',choices=[('','Seleccioná'),('adulto','18 años o más'),('menor','13 a 17 años')])
     def clean_franja(self):
@@ -46,6 +50,10 @@ class Alta(forms.ModelForm):
     def registrar(self,request):
         if settings.MAIL_CLOSED or not Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first():
             raise IntegrityError("Registro cerrado")
+        # Todas las altas toman primero el bloqueo del único evento.
+        # Reservar incluso suspendidas y canceladas evita exceder al reactivar.
+        if Inscripcion.objects.count()>=settings.ADMISSION_LIMIT:
+            raise SinCupo
         obj=self.save(commit=False)
         obj.usuario=User(username=obj.correo,email=obj.correo)
         obj.usuario.set_unusable_password()
@@ -113,6 +121,7 @@ def inicio(request):
         form=Alta(request.POST or None) if alta else Acceso(request,request.POST or None)
         if form.is_valid():
             try: usuario=form.registrar(request) if alta else form.get_user()
+            except SinCupo: form.add_error(None,'Se alcanzó el límite de inscripciones.')
             except IntegrityError: form.add_error('correo','Revisá tu correo o recuperá el acceso.')
             else:
                 if alta:

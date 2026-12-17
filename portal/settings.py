@@ -149,6 +149,9 @@ TEST_MAILBOX=os.getenv('AADS_TEST_MAILBOX','').strip().lower()
 from .profile import validate
 PROFILE=validate(os.environ)
 PRODUCTION=PROFILE=='production'
+ADMISSION_LIMIT=int(os.environ.get('AADS_ADMISSION_LIMIT','0' if PRODUCTION else '100'))
+if ADMISSION_LIMIT<0:
+    raise RuntimeError('Límite de admisión inválido')
 STAGING=PROFILE=='staging'
 LIVE=PRODUCTION or STAGING
 MAIL_CLOSED=PRODUCTION and os.environ['AADS_MAIL']=='closed'

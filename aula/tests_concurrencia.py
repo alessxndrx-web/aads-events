@@ -35,6 +35,30 @@ class ConcurrenciaRealPostgreSQL(TransactionTestCase):
             'clave': 'ClaveParalelaSegura2026!',
         }
 
+    @override_settings(ADMISSION_LIMIT=2)
+    def test_cupo_atomico(self):
+        from threading import Barrier
+        barrier=Barrier(6)
+        def alta(i):
+            try:
+                barrier.wait(timeout=20)
+                return Client(REMOTE_ADDR=f'192.0.2.{i+1}').post(
+                    '/?alta',self._alta_payload(f'cupo{i}@example.invalid')).status_code
+            finally:
+                connections.close_all()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            self.assertEqual(list(pool.map(alta,range(6))).count(302),2)
+        self.assertEqual(Inscripcion.objects.filter(estado='Pendiente').count(),2)
+        self.assertEqual(User.objects.count(),2)
+        self.assertEqual(CorreoSaliente.objects.count(),2)
+        Inscripcion.objects.update(estado='Confirmada')
+        self.client.post('/?alta',self._alta_payload('otra@example.invalid'))
+        self.assertEqual(User.objects.count(),2)
+        Evento.objects.update(abierto=False)
+        with override_settings(ADMISSION_LIMIT=10):
+            self.client.post('/?alta',self._alta_payload('otra@example.invalid'))
+        self.assertEqual(User.objects.count(),2)
+
     def test_inscripciones_paralelas_unicidad_y_cero_huerfanos(self):
         # 1) 8 hilos intentando registrar el MISMO correo simultáneamente
         mismo = f'dup_{secrets.token_hex(4)}@example.invalid'
