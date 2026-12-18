@@ -19,3 +19,5 @@ urlpatterns.append(path("control/operar/",admin.site.admin_view(operar)))
 urlpatterns.append(path('control/',admin.site.admin_view(resumen)))
 from aula.seguridad import segundo,verificar,reenviar
 urlpatterns += [path('factor/',segundo),path('verificar/',verificar),path('reenviar/',reenviar)]
+from aula import mc
+urlpatterns += [path('progreso/<str:code>/',mc.guardar),path('pulso/',mc.pulso)]

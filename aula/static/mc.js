@@ -1,0 +1,57 @@
+const form=document.querySelector('#work');
+let timer, dirty=false, queue=Promise.resolve(), conflict=false, sending=false;
+if(form){
+  const out=form.querySelector('output');
+  let serial=0;
+  function save(op){
+    clearTimeout(timer);
+    const data=new FormData(form), version=serial;
+    data.set('op',op);
+    queue=queue.then(async()=>{
+      if(conflict)return;
+      data.set('rev',form.elements.rev.value);
+      out.textContent='Guardando…';
+      try{
+        const res=await fetch(form.action,{method:'POST',body:data});
+        if(res.status===429)throw Error();
+        const result=await res.json();
+        if(!res.ok){
+          conflict=res.status===409;
+          out.textContent=result.error;
+          return;
+        }
+        form.elements.rev.value=result.rev;
+        if(version===serial)dirty=false;
+        if(result.hint)document.querySelector('#hint').textContent=result.hint;
+        out.textContent='Borrador guardado';
+        if(op==='send'){conflict=true;dirty=false;location.reload();}
+      }catch{
+        out.textContent='Sin confirmación. Conservá esta pestaña. Reintentaremos guardar el borrador.';
+        if(!conflict && dirty)timer=setTimeout(()=>save('draft'),7000);
+      }finally{
+        if(op==='send'&&!conflict){sending=false;form.querySelectorAll('button').forEach(el=>el.disabled=false);}
+      }
+    });
+  }
+  form.oninput=()=>{dirty=true;serial++;clearTimeout(timer);timer=setTimeout(()=>save('draft'),1250);};
+  const tip=document.querySelector('#tip');
+  if(tip)tip.onclick=()=>save('hint');
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(sending||conflict)return;
+    sending=true;save('send');form.querySelectorAll('button').forEach(el=>el.disabled=true);
+  };
+  window.addEventListener('online',()=>{if(dirty&&!sending)save('draft');});
+  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true;}});
+}
+const pulse=JSON.parse(document.querySelector('#pulse').textContent);
+setInterval(async()=>{
+  if(document.hidden || sending)return;
+  try{
+    const res=await fetch('/pulso/');
+    if(res.ok && JSON.stringify(await res.json())!==JSON.stringify(pulse)){
+      if(form)document.querySelector('#update').hidden=false;
+      else location.reload();
+    }
+  }catch{}
+},20000);
