@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block title %}Rectoría{% endblock %}{% block body %}
-<div class="wrap live"><a href="/rectoria/">← Administración</a><h1>Panel de instructores</h1>{% if revision %}<small data-tree="{{ tree }}" data-source="{{ source }}">Revisión {{revision}}</small>{% endif %}
+<div class="wrap live"><a href="/rectoria/">← Administración</a><h1>Panel de instructores</h1>{% if mc20 %}<p><a class="btn primary" href="/control/curso/">Masterclass 2.0 · Módulos y resultados</a> <a class="btn" href="/rectoria/aula/material/">Materiales de estudio</a></p>{% endif %}{% if revision %}<small data-tree="{{ tree }}" data-source="{{ source }}">Revisión {{revision}}</small>{% endif %}
 <div class="hero dark"><div><small>Masterclass · 20 dic</small><h2>Control en vivo</h2>
 {{evento.get_fase_display}} · Sala {% if evento.sala and evento.meet and evento.fase == 'activo' %}abierta{% else %}cerrada{% endif %} · Meet {% if evento.meet %}configurado{% else %}pendiente{% endif %} · Evaluación {% if evento.evaluacion and evento.fase == 'activo' %}abierta{% else %}cerrada{% endif %}<p>{{evento.aviso}}</p>
 <a href="/rectoria/aula/evento/1/change/">Gestionar sala, avisos y evaluación →</a></div><div><h2>{{confirmadas}} / {{total}}</h2>Inscripciones confirmadas</div></div>
@@ -18,7 +18,7 @@
 <div class="rail"><section class="box"><h2>Seguimiento académico</h2>{{activos}} participantes con inicio de sesión en los últimos 15 minutos. Asistencia {{asistencia}} · Elegibles por asistencia {{elegibles}}
 <p>{% for p in paises %}{{p.pais}} · {{p.n}}　{% endfor %}</p>
 {% for k,i,c in labs %}<p>{{k}} · {{i}} iniciados · {{c}} completos</p>{% endfor %}
-<h3>Notas</h3>{% for n in notas %}{{n.puntos}}/3 · {{n.n}} participantes {% empty %}Sin entregas{% endfor %}</section>
+<h3>Notas {% if mc20 %} · Edición anterior{% endif %}</h3>{% for n in notas %}{{n.puntos}}/3 · {{n.n}} participantes {% empty %}Sin entregas{% endfor %}</section>
 <aside class="box"><small>Gestión académica</small><p><a href="/rectoria/aula/avance/">Progreso por participante</a></p><p><a href="/rectoria/aula/resultado/">Resultados de evaluación</a></p>
 <p><a href="/rectoria/aula/inscripcion/">Asistencia, exportación y emisión</a></p>
 <p><a href="/rectoria/aula/laboratorio/">Activar o pausar laboratorios</a></p>
