@@ -240,3 +240,5 @@ if VERCEL:
     STORAGES['staticfiles']={'BACKEND':'django.contrib.staticfiles.storage.StaticFilesStorage'}
 
 CSRF_FAILURE_VIEW = 'aula.errors.csrf_failure'
+
+MC20 = STAGING or os.getenv('AADS_MC20') == '1'

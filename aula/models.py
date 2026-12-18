@@ -114,3 +114,50 @@ class CorreoSaliente(models.Model):
     ultimo_error=models.CharField(max_length=300,blank=True)
     class Meta:
         indexes=[models.Index(fields=['estado','siguiente_intento'])]
+
+
+class Modulo(models.Model):
+    codigo = models.CharField(max_length=4, unique=True)
+    laboratorio = models.OneToOneField(Laboratorio,on_delete=models.PROTECT)
+    estado = models.CharField(max_length=12,default='bloqueado')
+
+    def __str__(self):
+        from .programa import UNITS
+        return UNITS[self.codigo][0]
+
+
+class Cuaderno(models.Model):
+    avance = models.OneToOneField(Avance,on_delete=models.PROTECT)
+    orden = models.JSONField(default=dict)
+    borrador = models.JSONField(default=dict)
+    pistas = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=0)
+    entrega = models.JSONField(default=dict)
+    enviado = models.DateTimeField(null=True)
+    puntos = models.PositiveSmallIntegerField(null=True)
+    valoracion = models.TextField(blank=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+
+class Material(models.Model):
+    grupo = models.UUIDField(default=uuid.uuid4,editable=False)
+    titulo = models.CharField(max_length=120)
+    descripcion = models.CharField(max_length=500)
+    categoria = models.CharField(max_length=48)
+    modulo = models.ForeignKey(Modulo,null=True,blank=True,on_delete=models.PROTECT)
+    orden = models.PositiveIntegerField(default=0)
+    publico = models.CharField(max_length=12,choices=[('alumno','Inscritos'),('docente','Instructor')])
+    estado = models.CharField(max_length=12,default='borrador',choices=[('borrador','Borrador'),('publicado','Publicado'),('archivo','Archivado')])
+    autor = models.ForeignKey(User,null=True,on_delete=models.PROTECT)
+    version = models.PositiveIntegerField(default=1)
+    pdf = models.BinaryField()
+    tipo = models.CharField(default='application/pdf',max_length=24,editable=False)
+    tamano = models.PositiveIntegerField()
+    publicado = models.DateTimeField(null=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['orden','titulo']
+        unique_together = [('grupo','version')]
+        verbose_name = 'material de estudio'
+        verbose_name_plural = 'Materiales de estudio'
