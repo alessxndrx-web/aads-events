@@ -4,3 +4,10 @@ html:root,html[data-theme=dark]{--font-family-primary:Onest,sans-serif;--header-
 #site-name a{font-weight:850;letter-spacing:-.03em}
 #content h1{font-weight:750;letter-spacing:-.035em}
 .module{border-radius:9px}.module caption{border-radius:9px 9px 0 0}
+
+#header{padding:16px clamp(16px,4vw,48px)}#site-name{font-weight:680;letter-spacing:-.03em}
+#content h1{font-weight:650;letter-spacing:-.025em}#content .module{border-radius:8px;overflow:auto}
+#content .module caption,#content .module h2{padding:12px 16px;font-weight:600;letter-spacing:.04em}
+#content td,#content th{padding:13px 12px}#content a:focus-visible{outline:3px solid #cf7892}
+#content .submit-row input,.login input[type=submit]{min-height:44px}
+@media(max-width:640px){#content{padding:16px}#content .module{max-width:100%}#branding{max-width:100%}}

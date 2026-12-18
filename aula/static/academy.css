@@ -52,3 +52,15 @@ body>.notice:first-child{margin:0;max-width:none;text-align:center;font-size:.8r
 #room .terminal button,#room .terminal input,#room .terminal select{max-width:100%;white-space:normal}
 @media(min-width:72rem){.student main>.wrap{padding-left:228px;position:relative}.student .campusnav{position:absolute;left:max(16px,calc(50% - 670px));top:150px;flex-direction:column;width:176px;border-left:var(--rule);z-index:2}.campusnav a:hover,.campusnav a[aria-current]{background:var(--warm);color:var(--red)}.student .rail{grid-template-columns:1.6fr 1fr;gap:20px}}
 @media(max-width:60rem){#room{grid-template-columns:1fr}.student .row:has([data-mode]){gap:6px}.student [data-mode]{padding:8px;font-size:.82rem}#room article{padding:14px}#room blockquote{padding:12px 8px}.spine{padding-left:32px}.spine li:before{left:-33px;width:24px;line-height:24px;font-size:.85rem}.campusnav{flex-wrap:wrap}}
+
+.identity{max-width:1170px;grid-template-columns:1.25fr 1fr}.identity h1,.narrow h1,.live h1,#contenido:has(#room) h1{font-size:clamp(1.65rem,3vw,2.35rem)}
+.identity aside{border-top:4px solid var(--red)}.identity p,.narrow p{margin:12px 0}
+.account{border-top:var(--rule);padding-top:12px;margin-top:16px}.account>button,.narrow form>button{width:100%}
+form[aria-busy=true] button{cursor:wait;opacity:.74}
+form label{font-weight:580}form input[type=checkbox],form input[type=radio]{width:20px;height:20px;flex-shrink:0;vertical-align:middle}
+.account p:has(input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:44px}
+[aria-invalid=true]{border-color:var(--red)}.errorlist{color:var(--red);font-size:.94rem;padding-left:34px}
+.live .hero{padding:28px;grid-template-columns:2fr 1fr}.live .hero h2{margin-top:6px}.live form,.live .box>.row{margin:12px 0}
+.live [value^=cerrar],.live [value=pausar],.live [value=cerrado]{color:var(--red);border-color:var(--red);background:var(--surface)}
+.live [value=cerrado]:hover{background:#752041;color:white}.live aside a{display:block;padding:8px 0;border-bottom:var(--rule)}
+@media(max-width:50rem){.identity,.live .hero{grid-template-columns:1fr}.live form button{width:100%}.identity{gap:18px}.narrow{margin:12px auto}}
