@@ -41,3 +41,14 @@ body>.notice:first-child{margin:0;max-width:none;text-align:center;font-size:.8r
 @media(max-width:75rem){.siteHead .nav>.academyNav{display:none}.mobileMenu{display:block;border-top:var(--rule);padding-inline:var(--gutter)}.mobileMenu>summary{padding-left:0}.academyNav{display:grid;gap:0;padding-bottom:16px}.menu>div{position:static;box-shadow:none;width:100%}.nav .sub{display:block}}
 @media(max-width:60rem){.nav .sub{display:none}}
 @media(max-width:48rem){.feature,.course{grid-template-columns:1fr;gap:16px;padding-block:28px}.course ol{columns:1;padding-left:24px}.nav .btn.primary{display:none}.stage button{padding:9px}.siteHead .nav{gap:4px}.stage>div{padding:16px}.stage details{margin:10px}.stage .terminal{margin:8px;padding:12px}}
+
+.spine strong{display:block;font-size:1.16rem;line-height:1.35;margin-block:8px}.spine .status{display:block;color:var(--green);font-size:.9rem}.spine progress{margin-top:16px}.spine li:before{font-weight:680}
+.student .hero{background:#29252a}.student .hero small{color:#ffb4c6}.student .hero a:not(.primary){color:white}
+.student .wrap>progress{height:6px;margin-bottom:24px}
+#room{gap:20px}#room .terminal{padding:clamp(14px,2vw,26px);font:inherit;overflow-x:auto}
+#room blockquote,#room output{font: .85rem/1.65 'JetBrains Mono',monospace;overflow-wrap:anywhere}
+#room .terminal h2{font-size:1.4rem}#room fieldset label{display:flex;align-items:start;gap:8px;padding:12px;border-bottom:var(--rule)}
+#room fieldset label:has(:checked){background:var(--warm)}#room textarea{min-height:108px}
+#room .terminal button,#room .terminal input,#room .terminal select{max-width:100%;white-space:normal}
+@media(min-width:72rem){.student main>.wrap{padding-left:228px;position:relative}.student .campusnav{position:absolute;left:max(16px,calc(50% - 670px));top:150px;flex-direction:column;width:176px;border-left:var(--rule);z-index:2}.campusnav a:hover,.campusnav a[aria-current]{background:var(--warm);color:var(--red)}.student .rail{grid-template-columns:1.6fr 1fr;gap:20px}}
+@media(max-width:60rem){#room{grid-template-columns:1fr}.student .row:has([data-mode]){gap:6px}.student [data-mode]{padding:8px;font-size:.82rem}#room article{padding:14px}#room blockquote{padding:12px 8px}.spine{padding-left:32px}.spine li:before{left:-33px;width:24px;line-height:24px;font-size:.85rem}.campusnav{flex-wrap:wrap}}

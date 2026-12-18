@@ -1,6 +1,6 @@
 <div class="row"><a href="/?ruta">← Recorrido</a><small>{{actual.lab.codigo}} · {{actual.c.categoria}}</small>
-<button data-mode="read">Lectura</button><button data-mode="both" aria-pressed="true">50 / 50</button><button data-mode="evidence">Evidencias</button></div>
-<h1>{{actual.c.titulo}}</h1>
+<button data-mode="read">Lectura</button><button data-mode="both" aria-pressed="true">Ambos paneles</button><button data-mode="evidence">Evidencias</button></div>
+<h1>{{actual.c.titulo}}</h1><progress value="{{actual.paso}}" max="{{actual.total}}" aria-label="Decisiones resueltas"></progress>
 <div class="grid" id="room" data-draft="{{registro.pk}}:{{actual.lab.codigo}}:{{actual.c.version}}" data-step="{{actual.paso}}"><article class="box"><small>Simulación · {{actual.c.minutos}} min · Decisiones resueltas · {{actual.paso}}/{{actual.total}}</small>
 <p>{{actual.c.objetivo}}</p>
 <p>Leé las fichas, elegí una decisión y citá la fuente indicada. Explicá el dato observado y el límite de tu conclusión. La extensión del texto no da puntos.</p>

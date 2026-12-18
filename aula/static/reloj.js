@@ -136,3 +136,7 @@ try {
   })
  }
 }catch{/* El navegador puede deshabilitar el almacenamiento. */}
+
+for(const a of document.querySelectorAll('.campusnav a')){
+ if(a.search===location.search||(location.search.startsWith('?lab=')&&a.search==='?ruta'))a.setAttribute('aria-current','page')
+}
