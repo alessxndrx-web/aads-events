@@ -138,6 +138,9 @@ def inicio(request):
         return render(request,'index.html',dict(form=form,evento=evento,alta=alta))
     if request.user.is_staff: return redirect('/rectoria/')
     registro=getattr(request,'_inscripcion',None) or get_object_or_404(Inscripcion,usuario=request.user,estado='Confirmada')
+    if settings.MC20 and 'certificado' not in request.GET and 'lab' not in request.GET:
+        from .mc import campus
+        return campus(request,evento,registro)
     labs=list(Laboratorio.objects.order_by('codigo'))
     labs_publicados=[lab for lab in labs if lab.publicado and evento.fase in ('activo','lectura')]
     requeridos=[(lab,CASOS[lab.codigo]) for lab in labs if lab.codigo in CASOS]
@@ -192,6 +195,7 @@ def inicio(request):
 @require_POST
 @transaction.atomic
 def examen(request):
+    if settings.MC20:return HttpResponse(status=403)
     if not getattr(request,'_inscripcion',None):
         get_object_or_404(Inscripcion,usuario=request.user,estado='Confirmada')
     if not Evento.objects.select_for_update().filter(pk=1,evaluacion=True,fase='activo').first():

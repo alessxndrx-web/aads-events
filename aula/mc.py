@@ -1,0 +1,122 @@
+from random import SystemRandom
+from django.conf import settings
+from django.contrib import messages
+from django.db import transaction
+from django.http import Http404, JsonResponse
+from django.shortcuts import render, get_object_or_404
+from django.utils.timezone import now
+from django.views.decorators.http import require_POST
+from .models import Evento, Modulo, Laboratorio, Avance, Cuaderno, Intento
+from .programa import ITEMS, UNITS, VERSION
+
+def instalar():
+    for code in UNITS:
+        lab,_=Laboratorio.objects.get_or_create(codigo='MC20-'+code,defaults={'publicado':False})
+        Modulo.objects.get_or_create(codigo=code,laboratorio=lab)
+
+def shuffle(options):
+    return SystemRandom().sample(range(len(options)),len(options))
+
+def orden(steps):
+    return {str(i):shuffle(ITEMS[i]['opciones']) for i in steps if i<13}
+
+def cambios(e):
+    return [e.fase,e.aviso,e.instrucciones,e.sala,e.meet,e.evaluacion,
+            list(Modulo.objects.order_by('codigo').values_list('codigo','estado'))]
+
+def pulso(request):
+    from .views import disponibilidad
+    if not settings.MC20 or not getattr(request,'_inscripcion',None):
+        raise Http404
+    return JsonResponse(cambios(disponibilidad(Evento.objects.get(pk=1))),safe=False)
+
+def abierto(m,e):
+    return m.estado=='activo' and e.fase=='activo' and (m.codigo!='EV' or e.evaluacion)
+
+def campus(request,e,registro):
+    modules={m.codigo:m for m in Modulo.objects.all()}
+    books={b.avance.laboratorio_id:b for b in Cuaderno.objects.select_related('avance').filter(
+        avance__alumno=request.user,avance__version=VERSION)}
+    route=[]
+    for c,(title,hours,steps,intro) in UNITS.items():
+        if c not in modules:continue
+        m=modules[c]
+        b=books.get(m.laboratorio_id)
+        route.append(dict(code=c,title=title,hours=hours,total=len(steps),state=m.estado,
+                          done=b.avance.paso if b else 0,active=abierto(m,e)))
+    code='EV' if 'evaluacion' in request.GET else request.GET.get('m','')
+    ctx=dict(registro=registro,evento=e,route=route,code=code,pulse=cambios(e),
+             done=sum(row['done'] for row in route))
+    if code and code in modules and e.fase in ('activo','lectura'):
+        m=modules[code]
+        title,hours,steps,intro=UNITS[code]
+        b=books.get(m.laboratorio_id)
+        active=abierto(m,e)
+        if not b and active:
+            a,_=Avance.objects.get_or_create(alumno=request.user,laboratorio=m.laboratorio,version=VERSION)
+            b,_=Cuaderno.objects.get_or_create(avance=a,defaults={'orden':orden(steps)})
+        pos=list(UNITS).index(code)
+        ctx.update(title=title,hours=hours,intro=intro,book=b,state=m.estado,active=active,
+            nextcode=(list(UNITS)+[''])[pos+1],objectives=[ITEMS[i]['objetivo'] for i in steps])
+        if b:
+            ctx.update(history=b.avance.intento_set.order_by('-fecha'),draft=b.borrador)
+            if b.avance.paso<len(steps) and active:
+                n=steps[b.avance.paso]
+                item=ITEMS[n]
+                ctx.update(n=n,question=item['pregunta'],evidence=item['evidencia'],
+                    hint=item['pista'] if n in b.pistas else '',topic=item['titulo'],
+                    options=[(str(j),item['opciones'][k]) for j,k in enumerate(b.orden.get(str(n),[]))],
+                    logs=[('15:41','302','Inicio de sesión'),('15:42','403','Rectoría'),
+                          ('15:43','403','Rectoría'),('15:44','403','Rectoría'),('15:45','200','Entrega 1089')],
+                    lines=[(('sesión','← identidad validada'),'La identidad procede del servidor.'),
+                           (('permitir','si titular = sesión'),'Contrastar el titular antes de devolver datos.'),
+                           (('leer','con parámetro vinculado'),'El texto se trata como un valor.'),
+                           (('registrar','resultado de la decisión'),'Verificar el control sin guardar datos sensibles.')],
+                    claims=['La base fue comprometida','Hay que comprobar la propiedad','Existe un CVE crítico'])
+    return render(request,'mc.html',ctx)
+
+def error(reason,status=400):
+    return JsonResponse(dict(error=reason),status=status)
+
+@require_POST
+@transaction.atomic
+def guardar(request,code):
+    if not settings.MC20 or not getattr(request,'_inscripcion',None):raise Http404
+    # Compare-and-swap on the personal notebook under a row lock.
+    m=get_object_or_404(Modulo,codigo=code)
+    b=get_object_or_404(Cuaderno.objects.select_for_update(of=('self',)).select_related('avance'),
+        avance__alumno=request.user,avance__version=VERSION,avance__laboratorio=m.laboratorio)
+    m.refresh_from_db()
+    if not abierto(m,Evento.objects.get(pk=1)):return error('Actividad en pausa. Conservá la pestaña.',423)
+    data=request.POST
+    a=b.avance
+    steps=UNITS[code][2]
+    if data.get('rev')!=str(b.revision) or a.paso>=len(steps):
+        return error('Hay una versión más reciente. Recargá para consultarla.',409)
+    n=steps[a.paso]
+    op=data.get('op')
+    if op not in ('draft','hint','send'):return error('Acción desconocida')
+    payload={'choice':data.get('choice',''),'reason':data.get('reason','').strip()}
+    if len(payload['reason'])>500:return error('Máximo 500 caracteres')
+    if n>=13:return error('Cierre pendiente')
+    b.borrador=payload
+    if op=='hint':
+        if n not in b.pistas:b.pistas+=[n]
+    if op=='send':
+        order=b.orden[str(n)]
+        if payload['choice'] not in map(str,range(len(order))) or not payload['reason']:
+            return error('Elegí una opción y justificá la decisión.')
+        selected=order[int(payload['choice'])]
+        ok=selected==ITEMS[n]['key']
+        Intento.objects.create(avance=a,paso=n,opcion=selected,evidencia=n,razon=payload['reason'],acierto=ok)
+        a.intentos+=1
+        if ok:
+            a.paso+=1
+            b.borrador={}
+            messages.success(request,ITEMS[n]['explicacion'])
+        else:messages.info(request,'Revisá tu decisión. '+ITEMS[n]['pista'])
+        if a.paso==len(steps):b.enviado=now()
+        a.save()
+    b.revision+=1
+    b.save()
+    return JsonResponse(dict(rev=b.revision,hint=ITEMS[n]['pista'] if op=='hint' else ''))

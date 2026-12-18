@@ -2,7 +2,7 @@
 <html lang="es"><head><link rel="icon" href="{% static 'mark.svg' %}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}Masterclass de hacking ético{% endblock %} · AADS</title>
 <script src="{% static 'theme.js' %}"></script><link rel="stylesheet" href="{% static 'events.css' %}"><link rel="stylesheet" href="{% static 'academy.css' %}">
-<script defer src="{% static 'reloj.js' %}"></script></head>
+<script defer src="{% static 'reloj.js' %}"></script>{% block extra %}{% endblock %}</head>
 <body{% if registro %} class="student"{% endif %}>{% if staging %}<div class="notice">Ensayo privado · Datos sintéticos · Usá un correo @example.invalid</div>{% endif %}<a href="#contenido" class="skip">Saltar al contenido</a>
 <header class="siteHead">{% if not user.is_authenticated %}<div class="dark"><div class="bar">Masterclass · Hacking ético en la era de la IA · Domingo 20 dic 2026
 <a href="/#masterclass">14:00 Nicaragua · Google Meet →</a></div></div>{% endif %}
