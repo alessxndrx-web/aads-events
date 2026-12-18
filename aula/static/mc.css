@@ -1,0 +1,11 @@
+.mc{max-width:1220px;margin:auto;padding:clamp(12px,3vw,36px)}
+.study{display:grid;grid-template-columns:minmax(220px,29%) 1fr;gap:24px;align-items:start}
+.mc article,.mc aside,.visor,.mc details,.mc fieldset,.mc .tile{background:var(--surface);border:1px solid var(--v2-line);padding:clamp(12px,2vw,22px);border-radius:12px;margin:12px 0}
+.mc aside a,.mc label,.mc .line,.mc .resource{display:block;padding:12px;text-align:left;border-bottom:1px solid var(--v2-line);text-decoration:none}
+.mc aside a:hover,.mc [aria-current=true],.mc [aria-pressed=true],.mc label:has(input:checked){background:var(--warm);box-shadow:inset 3px 0 var(--red)}
+.mc aside span,.mc time{display:block;color:var(--v2-ink-muted);font-size:.86rem}
+.visor{background:var(--warm);margin:20px 0}.visor code{font:14px/1.8 'JetBrains Mono',monospace;color:var(--cyb);white-space:normal}.visor b{color:var(--red)}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mc .line,.mc textarea,.mc progress{width:100%}.mc textarea{min-height:90px}.mc progress{accent-color:var(--red)}
+.mc input[type=radio]{display:inline-block;width:auto;margin-right:10px}.mc select,.mc button{max-width:100%;white-space:normal}.mc output{display:block;padding:10px;color:var(--red)}
+@media(max-width:760px){.study{display:flex;flex-direction:column-reverse;gap:0}.study>*{width:100%}.mc aside a{padding:8px}.mc h1{font-size:1.8rem}}
