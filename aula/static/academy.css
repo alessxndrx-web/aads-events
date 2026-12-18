@@ -64,3 +64,12 @@ form label{font-weight:580}form input[type=checkbox],form input[type=radio]{widt
 .live [value^=cerrar],.live [value=pausar],.live [value=cerrado]{color:var(--red);border-color:var(--red);background:var(--surface)}
 .live [value=cerrado]:hover{background:#752041;color:white}.live aside a{display:block;padding:8px 0;border-bottom:var(--rule)}
 @media(max-width:50rem){.identity,.live .hero{grid-template-columns:1fr}.live form button{width:100%}.identity{gap:18px}.narrow{margin:12px auto}}
+
+.readout{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:14px 0}
+.readout i{height:12px;border-radius:2px;background:#78d6b5}.readout i:nth-child(-n+12){background:#ff99b2}
+.terminal a{color:#ffc4d2}.stage summary{font-size:1rem;line-height:1.35}.stage summary span{margin-bottom:5px}
+.stage .terminal a{display:inline-block;padding:4px 0;font-family:Onest,sans-serif}
+.v2-hero-copy h1{max-width:17ch}.v2-hero-copy .row{gap:10px}.v2-hero-copy .row>a:last-child{padding:8px 0;font-size:.94rem}
+.siteHead .brand{letter-spacing:-.045em}.siteHead .brand b{color:var(--red)}
+#room button[hidden]{display:none}
+@media(max-width:40rem){.siteHead .bar{font-size:.8rem;padding-block:10px;gap:2px}.siteHead .nav{padding-block:10px}.mobileMenu summary{min-height:44px}.v2-hero-copy .row .btn{width:100%}.stats>div{align-items:baseline}.stats b{text-align:right}.stage .row{gap:6px}.stage button{font-size:.78rem}.stage summary{font-size:.94rem}.stage summary .mono{font-size:.68rem}.campusnav a{min-height:44px}.campusnav{padding-inline:4px}.student .nav>.row:first-child{flex:1}.student .nav .sub{display:none}}
