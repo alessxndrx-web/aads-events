@@ -37,3 +37,23 @@ document.addEventListener('DOMContentLoaded',()=>{
   demo.querySelector('output').textContent=demo.elements.valor.valueAsNumber===60?'Correcto. 12 ÷ 20 × 100 = 60 %.':'Dividí la cantidad de errores entre el total y multiplicá por 100.'
  }
 })
+
+document.addEventListener('DOMContentLoaded',()=>{
+ for(const form of document.querySelectorAll('form[method="post"]')){
+  const status=document.createElement('span')
+  status.setAttribute('role','status')
+  form.append(status)
+  for(const input of form.querySelectorAll('input')){
+   const hint={nombre:'name',correo:'email',email:'email',username:'username',password:'current-password',pais:'country-name'}[input.name]
+   if(hint)input.autocomplete=hint
+  }
+  form.addEventListener('submit',event=>{
+   if(form.ariaBusy==='true'){event.preventDefault();return}
+   if(event.defaultPrevented)return
+   form.setAttribute('aria-busy','true')
+   status.textContent=' Enviando…'
+  })
+  window.addEventListener('pageshow',()=>{form.removeAttribute('aria-busy');status.textContent=''})
+ }
+ document.querySelectorAll('.errorlist').forEach(el=>el.setAttribute('role','alert'))
+})

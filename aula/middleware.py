@@ -17,6 +17,12 @@ class Proteccion:
             if (settings.VERCEL or trusted) and proto in ('https','http'):
                 meta['HTTP_X_FORWARDED_PROTO']=proto
         response=self.get_response(request)
+        if (response.status_code in (400, 403, 404, 429, 500, 503)
+                and not request.path.startswith(('/static/', '/interno/'))
+                and not response.streaming and 'text/html' in response.get('Content-Type', '')
+                and not getattr(response, 'csrf_page', False)):
+            from .errors import explain
+            explain(response)
         if not request.path.startswith('/static/'):
             response['Cache-Control']='private, no-store'
         response['Content-Security-Policy']="default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:"
