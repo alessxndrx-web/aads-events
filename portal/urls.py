@@ -21,3 +21,6 @@ from aula.seguridad import segundo,verificar,reenviar
 urlpatterns += [path('factor/',segundo),path('verificar/',verificar),path('reenviar/',reenviar)]
 from aula import mc
 urlpatterns += [path('progreso/<str:code>/',mc.guardar),path('pulso/',mc.pulso)]
+
+from aula.materiales import descargar
+urlpatterns += [path('material/<int:pk>/',descargar),path('control/pdf/<int:pk>/',admin.site.admin_view(descargar),{'privado':True})]

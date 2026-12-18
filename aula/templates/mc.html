@@ -30,5 +30,5 @@
 {% else %}<section class="hero dark"><div><small>14:00–17:00 · Nicaragua</small><h2>Hola, {{registro.nombre}}</h2><p>{{evento.get_fase_display}} · Cinco pilares, un desafío y una evaluación.</p><a class="btn" href="#ruta">Ver recorrido</a></div></section>
 {% for row in route %}{% if row.active %}<a class="resource" href="/?m={{row.code}}">{{row.title}} · {{row.done}}/{{row.total}} →</a>{% endif %}{% endfor %}{% endif %}
 <p><a href="#ruta">Ver recorrido completo</a></p>
-<section id="biblioteca"><h2>Materiales de estudio</h2></section>
+<section id="biblioteca"><h2>Materiales de estudio</h2>{% for doc in resources %}<a class="resource" href="/material/{{doc.pk}}/"><small>{{doc.modulo|default:"General"}} · {{doc.categoria}} · PDF v{{doc.version}} · {{doc.tamano|filesizeformat}}</small><br>{{doc.titulo}}<p>{{doc.descripcion}}</p></a>{% empty %}<p>Sin publicaciones disponibles.</p>{% endfor %}</section>
 </div></div></div>{% endblock %}
