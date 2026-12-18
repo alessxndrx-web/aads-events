@@ -71,9 +71,9 @@ def panel(request,pk=None):
         if q.get('support') and not support:continue
         if q.get('active') and not active:continue
         if q.get('progress') and q['progress']!=('fin' if done==14 else 'curso' if done else 'inicio'):continue
-        if len(answers)<int(q['min'] if q.get('min') in ['1','2','3','5','10'] else 0):continue
+        if sum(b.avance.intentos for b in subset)<int(q['min'] if q.get('min') in ['1','2','3','5','10'] else 0):continue
         rows.append(dict(person=p,last=last,current=latest,done=done,books=group,support=support,
-            hits=hits,errors=errors,attempts=len(answers),counts=sorted(Counter(x.paso for x in answers).items()),
+            hits=hits,errors=errors,attempts=sum(b.avance.intentos for b in subset),counts=sorted(Counter(x.paso for x in answers).items()),
             answers=answers if pk else [],hints=sum(len(b.pistas) for b in subset)))
     modules={m.codigo:m for m in Modulo.objects.all()}
     return render(request,'filas.html' if 'fragment' in q else 'docencia.html',dict(

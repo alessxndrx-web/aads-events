@@ -18,6 +18,7 @@ if(form){
         if(!res.ok){
           conflict=res.status===409;
           out.textContent=result.error;
+          if(res.status===423 && dirty)timer=setTimeout(()=>save('draft'),15000);
           return;
         }
         form.elements.rev.value=result.rev;

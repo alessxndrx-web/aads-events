@@ -7,7 +7,7 @@ from django.shortcuts import render, get_object_or_404
 from django.utils.timezone import now
 from django.views.decorators.http import require_POST
 from .models import Evento, Modulo, Laboratorio, Avance, Cuaderno, Intento
-from .programa import ITEMS, UNITS, VERSION
+from .programa import ITEMS, UNITS, VERSION, EXAM, FIELDS
 
 def instalar():
     for code in UNITS:
@@ -18,6 +18,7 @@ def shuffle(options):
     return SystemRandom().sample(range(len(options)),len(options))
 
 def orden(steps):
+    if steps==[14]:return {qid:shuffle(opts) for qid,_,opts,_ in EXAM}
     return {str(i):shuffle(ITEMS[i]['opciones']) for i in steps if i<13}
 
 def cambios(e):
@@ -68,6 +69,10 @@ def campus(request,e,registro):
             ctx.update(history=b.avance.intento_set.order_by('-fecha'),draft=b.borrador)
             if b.avance.paso<len(steps) and active:
                 n=steps[b.avance.paso]
+                if n==13:ctx['fields']=[(f,b.borrador.get(f,'')) for f in FIELDS]
+                if n==14:
+                    ctx['exam']=[(qid,text,[(str(j),opts[k]) for j,k in enumerate(b.orden[qid])],
+                                  b.borrador.get(qid,'')) for qid,text,opts,_ in EXAM]
                 item=ITEMS[n]
                 ctx.update(n=n,question=item['pregunta'],evidence=item['evidencia'],
                     hint=item['pista'] if n in b.pistas else '',topic=item['titulo'],
@@ -104,7 +109,27 @@ def guardar(request,code):
     if op not in ('draft','hint','send'):return error('Acción desconocida')
     payload={'choice':data.get('choice',''),'reason':data.get('reason','').strip()}
     if len(payload['reason'])>500:return error('Máximo 500 caracteres')
-    if n>=13:return error('Cierre pendiente')
+    if n>=13:
+        if op=='hint':return error('Sin pista')
+        keys=FIELDS if n==13 else [x[0] for x in EXAM]
+        answers={k:data.get(k,'').strip() for k in keys}
+        if any(len(v)>1000 or (n==14 and v not in ('','0','1','2','3')) for v in answers.values()):
+            return error('Respuesta inválida.')
+        b.borrador=answers
+        if op=='send':
+            if not all(answers.values()):return error('Completá todos los campos.')
+            if n==14:
+                selected={k:b.orden[k][int(answers[k])] for k in keys}
+                b.entrega={k:opts[selected[k]] for k,_,opts,_ in EXAM}
+                b.puntos=sum(selected[k]==key for k,_,_,key in EXAM)
+            else:b.entrega=answers
+            b.enviado=now()
+            b.borrador={}
+            a.paso=a.intentos=1
+            a.save()
+        b.revision+=1
+        b.save()
+        return JsonResponse(dict(rev=b.revision))
     b.borrador=payload
     if op=='hint':
         if n not in b.pistas:b.pistas+=[n]
