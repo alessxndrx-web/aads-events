@@ -11,3 +11,14 @@ html:root,html[data-theme=dark]{--font-family-primary:Onest,sans-serif;--header-
 #content td,#content th{padding:13px 12px}#content a:focus-visible{outline:3px solid #cf7892}
 #content .submit-row input,.login input[type=submit]{min-height:44px}
 @media(max-width:640px){#content{padding:16px}#content .module{max-width:100%}#branding{max-width:100%}}
+
+#site-name a:link,#site-name a:visited{color:white}
+@media(max-width:960px){
+#changelist #result_list:has(.column-asistencia),#changelist #result_list:has(.column-asistencia) :is(thead,tbody){display:block;width:100%}
+#changelist #result_list:has(.column-asistencia) tr{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px;border-bottom:1px solid var(--hairline-color)}
+#changelist #result_list:has(.column-asistencia) :is(th,td){padding:6px 0;border:0;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+#result_list .field-asistencia:before{content:"Asistencia · "}
+#result_list .field-fecha:before{content:"Fecha · "}
+#changelist .results{overflow-x:auto}
+#changelist .actions :is(select,button),#toolbar input{min-height:40px;max-width:100%}
+}
