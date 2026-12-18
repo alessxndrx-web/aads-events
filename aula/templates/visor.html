@@ -1,0 +1,42 @@
+<section class="visor">
+<small>Simulación educativa · Datos ficticios</small>
+{% if code == 'I' %}
+<h3>Cliente → servidor</h3>
+<div class="strip">
+<button type="button" data-note="Sesión de estudiante válida. El navegador muestra solo los controles del perfil.">Navegador</button> →
+<button type="button" data-note="La aplicación reconoce la sesión y traslada la identidad validada al servicio.">Aplicación</button> →
+<button type="button" data-note="Exportación reservada a coordinación. Compará identidad y permiso.">API</button> →
+<button type="button" data-note="Registro de exportaciones vacío. No hubo lectura de expedientes.">Base de datos</button>
+</div><p class="note" aria-live="polite">Elegí un componente para seguir el recorrido.</p>
+<code>E-01 · GET /api/v1/cohortes/exportar → 403 Forbidden</code>
+<details><summary>Comparar estados</summary>401 · Falta acreditar identidad. 403 · Acceso denegado. 200 · Operación atendida.</details>
+{% elif code == 'II' %}
+<h3>Archivo de casos · EST-104</h3><p>Política ficticia · Cada estudiante puede leer sus entregas. El catálogo es público.</p>
+<details open><summary>E-02 · Entrega 1042</summary>14:31 · 200 · Hay contenido. Falta la ficha de propiedad.</details>
+<details><summary>E-03 · Entrega 1089</summary>14:36 · 200 · Ficha de propiedad firmada por Secretaría · Titular EST-219.</details>
+<details><summary>E-04 · Catálogo</summary>14:41 · 200 · Títulos y fechas. El registro coincide con el folleto de libre consulta.</details>
+<p>¿Qué dato confirma o descarta tu hipótesis? Justificá tu decisión con la ficha y la política.</p>
+{% elif code == 'III' %}
+<h3>Revisión · Pseudocódigo de referencia</h3>
+<p>Seleccioná una línea para contrastar la corrección con la ficha inicial.</p>
+{% for line,note in lines %}<button type="button" class="line" data-note="{{note}}"><code>{{forloop.counter}} &nbsp; <b>{{line.0}}</b> {{line.1}}</code></button>{% endfor %}
+<p class="note" aria-live="polite">C-01 · Alcance de lectura / C-02 · Separación de datos</p>
+<details><summary>Pruebas simuladas de la propuesta</summary>Registro propio → disponible. Registro ajeno → denegado. Texto con puntuación → se conserva como dato. No se ejecutó código.</details>
+{% elif code == 'D' %}
+<h3>Portal de Constancias</h3>
+<p>D-01 · EST-305 recibió la constancia 502 con estado 200. El registro de emisión identifica a EST-418. Solo el titular puede verla.</p>
+<p>D-02 · El informe de revisión señala una consulta por número sin cotejo de titular y mensajes de error con detalles internos.</p>
+<p>D-03 · IA simulada afirma que hay un CVE crítico y una filtración masiva. El expediente no incluye inventario de versiones ni otras lecturas.</p>
+{% endif %}
+{% if code == 'V' or code == 'IV' %}
+<h3>E-05 · Registro de sesión</h3>
+<div class="strip"><select id="filter" aria-label="Respuesta"><option value="">Todos los estados</option><option>403</option><option>302</option><option>200</option></select><button id="reverse" type="button">Invertir orden</button></div>
+<div id="logs">{% for time,status,path in logs %}<div data-status="{{status}}"><code>{{time}} · <b>{{status}}</b> · {{path}}</code></div>{% endfor %}</div>
+{% if code == 'V' %}
+<details><summary>Cómo describir el riesgo</summary>CWE clasifica debilidades. CVE identifica una vulnerabilidad divulgada. CVSS estima severidad. ¿Qué podés sostener con E-05 y qué dato añade E-03?</details>
+{% else %}
+<h3>IA simulada · Contraste humano</h3>
+{% for claim in claims %}<label>{{claim}}<select aria-label="{{claim}}"><option>Clasificar</option><option>Requiere verificación</option><option>Salto causal</option><option>Identificador sin fuente</option></select></label>{% endfor %}
+<details><summary>Permisos del asistente</summary>El asistente lee tickets externos y puede modificar expedientes. Compará ese perfil con lectura limitada y aprobación humana de cambios.</details>
+{% endif %}{% endif %}
+</section>
