@@ -1,6 +1,7 @@
-<ol class="spine">{% for i in ruta %}<li><details class="box" {% if siguiente.lab == i.lab %}open{% endif %}>
-<summary><span class="mono">Etapa 0{{forloop.counter}} · {{i.lab.codigo}} · {{i.c.minutos}} min</span>
-<h3>{{i.c.titulo}}</h3>{{i.paso}}/{{i.total}} · {% if i.paso == i.total %}Completada{% elif i.paso %}En curso{% else %}Disponible{% endif %} · Mostrar u ocultar</summary>
-<progress value="{{i.paso}}" max="{{i.total}}" aria-label="{{i.c.titulo}}"></progress><p>{{i.c.objetivo}}</p>
-<a class="btn primary" href="/?lab={{i.lab.codigo}}">{% if i.paso == i.total %}Revisar{% elif i.paso %}Continuar{% else %}Abrir{% endif %} sala →</a>
-</details></li>{% empty %}Sin actividades publicadas.{% endfor %}</ol>
+<ol class="spine">{% for i in etapas %}<li><details class="box" {% if siguiente.lab == i.lab %}open{% endif %}>
+<summary><span class="mono">Etapa 0{{forloop.counter}} · {{i.lab.codigo}}</span>
+<strong>{{i.titulo}}</strong><span class="status">{% if not i.publicada %}{% if evento.fase == 'activo' %}Pausado por el instructor{% else %}Bloqueado{% endif %}{% elif i.paso == i.total %}Completado{% elif evento.fase == 'lectura' %}Solo lectura{% elif i.paso %}En progreso{% else %}Disponible{% endif %} · {{i.paso}} de {{i.total}} decisiones</span></summary>
+<progress value="{{i.paso}}" max="{{i.total}}" aria-label="{{i.titulo}}"></progress><p>{{i.objetivo}}</p>
+{% if i.publicada %}<p>Para avanzar, elegí una respuesta, citá una ficha y explicá tu decisión.</p>
+<a class="btn primary" href="/?lab={{i.lab.codigo}}">{% if i.paso == i.total or evento.fase == 'lectura' %}Revisar{% elif i.paso %}Continuar{% else %}Abrir{% endif %} sala →</a>
+{% else %}<p>Esperá el aviso de habilitación en el campus.</p>{% endif %}</details></li>{% endfor %}</ol>

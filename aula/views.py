@@ -142,6 +142,9 @@ def inicio(request):
     labs_publicados=[lab for lab in labs if lab.publicado and evento.fase in ('activo','lectura')]
     requeridos=[(lab,CASOS[lab.codigo]) for lab in labs if lab.codigo in CASOS]
     avances={(a.laboratorio_id,a.version):a.paso for a in Avance.objects.filter(alumno=request.user)}
+    etapas = [dict(lab=lab, titulo=c['titulo'], objetivo=c['objetivo'],
+                   paso=avances.get((lab.pk,c['version']),0), total=len(c['preguntas']),
+                   publicada=lab in labs_publicados) for lab,c in requeridos]
     ruta=[]
     for lab in labs_publicados:
         c=CASOS.get(lab.codigo)
@@ -183,7 +186,7 @@ def inicio(request):
     return render(request,'index.html',dict(elegible=all(
         avances.get((lab.pk,c['version']),0)>=len(c['preguntas'])
         for lab,c in requeridos
-    ) and len(requeridos)==len(CASOS),siguiente=next((i for i in ruta if i['paso']<i['total']),None),hechos=sum(i['paso'] for i in ruta),pasos=sum(i['total'] for i in ruta),estado=estado(evento=evento,labs=labs_publicados),registro=registro,resultado=Resultado.objects.filter(alumno=request.user).first(),evento=evento,ruta=ruta,actual=actual,pregunta=pregunta))
+    ) and len(requeridos)==len(CASOS),siguiente=next((i for i in ruta if i['paso']<i['total']),None),etapas=etapas,hechos=sum(i['paso'] for i in etapas),pasos=sum(i['total'] for i in etapas),estado=estado(evento=evento,labs=labs_publicados),registro=registro,resultado=Resultado.objects.filter(alumno=request.user).first(),evento=evento,ruta=ruta,actual=actual,pregunta=pregunta))
 
 @login_required(login_url='/')
 @require_POST
