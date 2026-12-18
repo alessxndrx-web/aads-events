@@ -20,3 +20,20 @@ document.addEventListener('DOMContentLoaded',()=>{
   }
  }
 })
+
+document.addEventListener('DOMContentLoaded',()=>{
+ const menus=[...document.querySelectorAll('.menu,.mobileMenu')]
+ document.addEventListener('click',e=>{
+  for(const m of menus)if(!m.contains(e.target)||e.target.closest('a'))m.open=false
+ })
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return
+  const m=document.querySelector('.menu[open],.mobileMenu[open] .menu[open]')||document.querySelector('.mobileMenu[open]')
+  if(m){m.open=false;m.querySelector('summary').focus()}
+ })
+ const demo=document.querySelector('#demo')
+ if(demo)demo.onsubmit=e=>{
+  e.preventDefault()
+  demo.querySelector('output').textContent=demo.elements.valor.valueAsNumber===60?'Correcto. 12 ÷ 20 × 100 = 60 %.':'Dividí la cantidad de errores entre el total y multiplicá por 100.'
+ }
+})
