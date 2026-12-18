@@ -1,7 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="es"><head><link rel="icon" href="{% static 'mark.svg' %}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}Masterclass de hacking ético{% endblock %} · AADS</title>
-<script src="{% static 'theme.js' %}"></script><link rel="stylesheet" href="{% static 'events.css' %}">
+<script src="{% static 'theme.js' %}"></script><link rel="stylesheet" href="{% static 'events.css' %}"><link rel="stylesheet" href="{% static 'academy.css' %}">
 <script defer src="{% static 'reloj.js' %}"></script></head>
 <body>{% if staging %}<div class="notice">Ensayo privado · Datos sintéticos · Correo de prueba asistido</div>{% endif %}<a href="#contenido" class="skip">Saltar al contenido</a>
 <header>{% if not user.is_authenticated %}<div class="dark"><div class="bar">Masterclass · Hacking ético en la era de la IA · Domingo 20 dic 2026

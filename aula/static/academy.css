@@ -1,0 +1,27 @@
+/* Onest para lectura. Puntos de cambio en 40, 60 y 75 rem. */
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s6:24px;--s8:32px;--s12:48px;--radius:12px;--shadow:0 14px 38px #26122510;--ease:170ms ease;--rule:1px solid var(--v2-line);--focus:#0075a4;--green:#226152;--gutter:clamp(16px,4vw,56px)}
+:root[data-theme=dark]{--green:#86dec1;--focus:#80ddff}
+body{font-weight:430;line-height:1.6}
+h1,h2,h3,.v2-display-h1{font-weight:720;line-height:1.13;letter-spacing:-.034em;text-wrap:balance}
+h1,.v2-display-h1{font-size:clamp(1.9rem,3.55vw,3.4rem)}
+h2{font-size:clamp(1.4rem,2.4vw,2.25rem)}
+h3{font-size:clamp(1.1rem,1.55vw,1.38rem)}
+.wrap,.nav,.bar,.v2-portal-hero,.v2-editorial-band{max-width:1380px;padding-inline:var(--gutter)}
+.box{border-radius:var(--radius)}
+small,.mono{display:block;font-size:.74rem;letter-spacing:.055em}
+small:before{content:none}
+.stage summary span,.spine summary span{display:block;margin:0 0 var(--s2)}
+.stage summary,.spine summary{list-style:none;position:relative;padding-right:38px}
+summary::-webkit-details-marker{display:none}
+.stage summary:after,.spine summary:after,.course summary:after{content:'+';position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:20px;color:var(--red)}
+details[open]>summary:after{content:'−'}
+a,button,summary,.btn{transition:background var(--ease),border-color var(--ease),color var(--ease)}
+button,.btn{border-radius:8px;min-height:44px;font-weight:620}
+.primary:hover,form button:hover{background:#79203b;color:white}
+:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.dark :focus-visible,.terminal :focus-visible{outline-color:#ffd284}
+.notice:not(:empty){font-size:.92rem;padding:12px 20px}
+body>.notice:first-child{margin:0;max-width:none;text-align:center;font-size:.8rem;padding:6px}
+.terminal{font-size:.84rem;overflow-wrap:anywhere}
+@media(max-width:40rem){.stats{grid-template-columns:1fr}.stats>div{display:flex;justify-content:space-between;gap:8px}.stats br{display:none}.wrap{padding-block:20px}.v2-display-h1{font-size:clamp(1.85rem,7.7vw,2.25rem)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
