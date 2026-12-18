@@ -147,3 +147,5 @@ def resumen(request):
         notas=Resultado.objects.values('puntos').annotate(n=Count('pk')).order_by('puntos'),
         incidentes=Incidencia.objects.filter(cerrada=False).count()))
 admin.site.site_url='/control/'
+
+from . import materiales

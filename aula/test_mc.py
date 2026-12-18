@@ -36,3 +36,55 @@ class Campus(TestCase):
         self.assertEqual(self.client.post(path,data).status_code,200)
         self.assertEqual(self.client.post(path,data).status_code,409)
         self.assertEqual(Intento.objects.count(),1)
+
+
+    def test_privacidad(self):
+        from .models import Material
+        from .materiales import validar
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):validar(b'%PDF-1.4')
+        d=Material.objects.create(titulo='Privado',estado='publicado',publico='docente',pdf=b'pdf',tamano=3)
+        path=f'/material/{d.pk}/'
+        self.assertNotContains(self.client.get('/'),'Privado')
+        self.assertEqual(self.client.get(path).status_code,404)
+        d.publico='alumno'
+        d.save()
+        self.assertEqual(self.client.get(path).status_code,200)
+        d.estado='archivo'
+        d.save()
+        self.assertEqual(self.client.get(path).status_code,404)
+
+
+    def teacher(self):
+        from .models import Factor
+        from django.test import Client
+        user=User.objects.create_superuser('instructor20')
+        f=Factor.objects.create(usuario=user,secreto=b'test')
+        staff=Client()
+        staff.force_login(user)
+        session=staff.session
+        session['factor']=str(f.version)
+        session.save()
+        return staff
+
+    def test_reemplazo(self):
+        from .models import Material
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from io import BytesIO
+        from pypdf import PdfWriter
+        pdf=PdfWriter()
+        pdf.add_blank_page(width=300,height=300)
+        out=BytesIO()
+        pdf.write(out)
+        self.client.get('/?m=II')
+        book=Cuaderno.objects.get()
+        staff=self.teacher()
+        data=dict(titulo='Agenda',categoria='Guía',descripcion='Agenda del evento',orden=0,publico='alumno',estado='publicado',_save='Guardar')
+        for action in ('add','1/change'):
+            if action!='add':action=str(Material.objects.get().pk)+'/change'
+            data['archivo']=SimpleUploadedFile('prueba.pdf',out.getvalue())
+            r=staff.post('/rectoria/aula/material/'+action+'/',data)
+            self.assertEqual(r.status_code,302)
+        self.assertEqual(Material.objects.get(estado='publicado').version,2)
+        self.assertEqual(Material.objects.get(estado='archivo').version,1)
+        self.assertEqual(Cuaderno.objects.get().orden,book.orden)

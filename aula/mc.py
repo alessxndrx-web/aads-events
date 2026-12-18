@@ -47,6 +47,12 @@ def campus(request,e,registro):
     code='EV' if 'evaluacion' in request.GET else request.GET.get('m','')
     ctx=dict(registro=registro,evento=e,route=route,code=code,pulse=cambios(e),
              done=sum(row['done'] for row in route))
+    if e.fase in ('activo','lectura'):
+        from .materiales import publicados
+        from django.db.models import Q
+        resources=publicados()
+        if code:resources=resources.filter(Q(modulo=None)|Q(modulo__codigo=code))
+        ctx['resources']=resources
     if code and code in modules and e.fase in ('activo','lectura'):
         m=modules[code]
         title,hours,steps,intro=UNITS[code]
