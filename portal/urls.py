@@ -24,3 +24,6 @@ urlpatterns += [path('progreso/<str:code>/',mc.guardar),path('pulso/',mc.pulso)]
 
 from aula.materiales import descargar
 urlpatterns += [path('material/<int:pk>/',descargar),path('control/pdf/<int:pk>/',admin.site.admin_view(descargar),{'privado':True})]
+
+from aula.docencia import panel
+urlpatterns += [path('control/curso/',admin.site.admin_view(panel)),path('control/curso/<int:pk>/',admin.site.admin_view(panel))]

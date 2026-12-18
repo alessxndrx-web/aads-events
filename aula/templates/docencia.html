@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% load static %}
+{% block extra %}<link rel="stylesheet" href="{% static 'mc.css' %}">{% if not pk %}<script defer src="{% static 'docencia.js' %}"></script>{% endif %}{% endblock %}
+{% block body %}<div class="mc"><div class="strip"><a href="/control/">Control en vivo</a><a href="/control/curso/">Grupo</a><a href="/rectoria/aula/material/">Materiales de estudio</a></div>
+<h1>Seguimiento · 2.0</h1>
+{% if not pk %}<details><summary>Módulos · {{event.get_fase_display}}</summary>
+{% for m in modules %}<form method="post" class="tile">{% csrf_token %}<input type="hidden" name="module" value="{{m.codigo}}"><p>{{m.codigo}} · {{m}} · {{m.estado}}</p>
+<div class="strip"><button name="state" value="activo">Habilitar</button><button name="state" value="pausado">Pausar</button><button name="state" value="finalizado">Finalizar</button></div></form>{% endfor %}</details>
+<form id="filters" class="strip"><select name="m" aria-label="Módulo"><option value="">Todos los módulos</option>{% for m in modules %}<option value="{{m.codigo}}">{{m}}</option>{% endfor %}</select>
+<select name="state" aria-label="Estado"><option value="">Inscripción</option>{% for v,t in states %}<option>{{t}}</option>{% endfor %}</select>
+<select name="progress" aria-label="Avance"><option value="">Progreso</option><option value="inicio">Sin completar actividades</option><option value="curso">En curso</option><option value="fin">Finalizado</option></select>
+<select name="min" aria-label="Intentos mínimos"><option value="">Intentos</option><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select>
+<label><input type="checkbox" name="support"> Apoyo · dos errores en una actividad</label><label><input type="checkbox" name="active"> Actividad reciente</label><button>Filtrar</button></form>
+<output id="stamp"></output>{% endif %}<div id="rows">{% include 'filas.html' %}</div></div>{% endblock %}

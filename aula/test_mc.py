@@ -88,3 +88,13 @@ class Campus(TestCase):
         self.assertEqual(Material.objects.get(estado='publicado').version,2)
         self.assertEqual(Material.objects.get(estado='archivo').version,1)
         self.assertEqual(Cuaderno.objects.get().orden,book.orden)
+
+
+    def test_control(self):
+        path='/control/curso/'
+        self.assertEqual(self.client.get(path).status_code,403)
+        staff=self.teacher()
+        self.client.get('/?m=II')
+        self.assertContains(staff.get(path+'?fragment=1&m=II'),'Prueba')
+        self.assertEqual(staff.post(path,dict(module='II',state='pausado')).status_code,302)
+        self.assertEqual(self.client.post('/progreso/II/',dict(op='draft',rev=0)).status_code,423)
