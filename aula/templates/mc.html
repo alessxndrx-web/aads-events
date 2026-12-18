@@ -17,17 +17,22 @@
 {% if n != 14 %}<p>{{evidence}}</p>{% endif %}
 {% if n > 1 and n < 14 %}{% include 'visor.html' %}{% endif %}
 <form method="post" action="/progreso/{{code}}/" id="work">{% csrf_token %}<input type="hidden" name="rev" value="{{book.revision}}">
-{% if n < 13 %}
+{% if n == 13 %}<p>Fundamentá cada punto con el expediente. El docente revisará tu entrega. Una vez enviada no se puede editar.</p>
+{% for f,value in fields %}<label>{{f}}<textarea name="{{f}}" required maxlength="1000">{{value}}</textarea></label>{% endfor %}
+{% elif n == 14 %}<p>Elegí una opción por pregunta. Revisá las seis antes del único envío.</p>
+{% for qid,text,choices,selected in exam %}<fieldset><legend>{{qid}} · {{text}}</legend>
+{% for index,label in choices %}<label><input type="radio" required name="{{qid}}" value="{{index}}" {% if selected == index %}checked{% endif %}>{{label}}</label>{% endfor %}</fieldset>{% endfor %}
+{% else %}
 <fieldset><legend>{{question}}</legend>{% for value,option in options %}<label><input required type="radio" name="choice" value="{{value}}" {% if draft.choice == value %}checked{% endif %}>{{option}}</label>{% endfor %}</fieldset>
 <label>¿Qué evidencia respalda tu decisión?<textarea required maxlength="500" name="reason">{{draft.reason}}</textarea></label>
 <p id="hint">{{hint}}</p><button type="button" id="tip">Consultar pista</button>
 {% endif %}
 <button class="primary" type="submit">{% if n < 13 %}Comprobar respuesta{% else %}Enviar definitivamente{% endif %}</button><output role="status"></output></form></article>
-{% elif book.enviado %}<article><small>Completado · {{book.enviado}}</small><p>{{book.valoracion}}</p>
+{% elif book.enviado %}<article><small>Completado · {{book.enviado}}</small>{% if code == 'EV' %}<h2>Resultado · {{book.puntos}}/6</h2><p>El resultado académico es independiente de la constancia.</p>{% elif code == 'D' %}<p>{{book.valoracion|default:"Pendiente de revisión docente"}}</p>{% for label,text in book.entrega.items %}<p><b>{{label}}</b> · {{text}}</p>{% endfor %}{% endif %}
 <a class="btn primary" href="{% if nextcode %}/?m={{nextcode}}{% else %}/#biblioteca{% endif %}">Continuar</a></article>
 {% else %}<p>Esperá la habilitación docente. Tu progreso se conserva.</p>{% endif %}
 {% if history %}<details><summary>Mis intentos · {{book.avance.intentos}}</summary>{% for x in history %}<p>{{x.fecha}} · {{x.paso}} · {{x.acierto|yesno:"Correcto,Revisar"}} · {{x.razon}}</p>{% endfor %}</details>{% endif %}
-{% else %}<section class="hero dark"><div><small>14:00–17:00 · Nicaragua</small><h2>Hola, {{registro.nombre}}</h2><p>{{evento.get_fase_display}} · Cinco pilares, un desafío y una evaluación.</p><a class="btn" href="#ruta">Ver recorrido</a></div></section>
+{% else %}<section class="hero dark"><div><small>14:00–17:00 · Nicaragua</small><p id="reloj"></p><h2>Hola, {{registro.nombre}}</h2><p>{{evento.get_fase_display}} · Cinco pilares, un desafío y una evaluación.</p><a class="btn" href="#ruta">Ver recorrido</a></div></section>
 {% for row in route %}{% if row.active %}<a class="resource" href="/?m={{row.code}}">{{row.title}} · {{row.done}}/{{row.total}} →</a>{% endif %}{% endfor %}{% endif %}
 <p><a href="#ruta">Ver recorrido completo</a></p>
 <section id="biblioteca"><h2>Materiales de estudio</h2>{% for doc in resources %}<a class="resource" href="/material/{{doc.pk}}/"><small>{{doc.modulo|default:"General"}} · {{doc.categoria}} · PDF v{{doc.version}} · {{doc.tamano|filesizeformat}}</small><br>{{doc.titulo}}<p>{{doc.descripcion}}</p></a>{% empty %}<p>Sin publicaciones disponibles.</p>{% endfor %}</section>

@@ -98,3 +98,69 @@ class Campus(TestCase):
         self.assertContains(staff.get(path+'?fragment=1&m=II'),'Prueba')
         self.assertEqual(staff.post(path,dict(module='II',state='pausado')).status_code,302)
         self.assertEqual(self.client.post('/progreso/II/',dict(op='draft',rev=0)).status_code,423)
+
+
+    def test_completo(self):
+        from .programa import EXAM,FIELDS
+        staff=self.teacher()
+        for code,(_,_,steps,_) in UNITS.items():
+            for n in steps:
+                page=self.client.get('/?m='+code)
+                b=page.context['book']
+                url='/progreso/'+code+'/'
+                data=dict(op='send',rev=b.revision)
+                if n<13:
+                    data.update(choice=b.orden[str(n)].index(ITEMS[n]['key']),reason='Justificación de ensayo')
+                    self.assertNotContains(page,ITEMS[n]['explicacion'])
+                else:
+                    self.assertEqual(self.client.post(url,data).status_code,400)
+                    if n==13:data.update({k:'Ejemplo '+k for k in FIELDS})
+                    else:
+                        self.assertContains(page,'type="radio"',count=24)
+                        data.update({k:b.orden[k].index(key) for k,_,_,key in EXAM})
+                self.assertEqual(self.client.post(url,data).status_code,200)
+                if n>=13:self.assertEqual(self.client.post(url,data).status_code,409)
+        self.assertContains(self.client.get('/?evaluacion'),'6/6')
+        self.assertContains(self.client.get('/'),'14/14')
+        path=f'/control/curso/{self.u.inscripcion.pk}/'
+        self.assertContains(staff.get(path),'Ejemplo Hallazgo')
+        self.assertEqual(staff.post(path,dict(review='Buen análisis')).status_code,302)
+        self.assertContains(self.client.get('/?m=D'),'Buen análisis')
+
+from django.test import TransactionTestCase,Client,skipUnlessDBFeature
+from django.db import connections
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+@override_settings(MC20=True)
+class Concurrencia(TransactionTestCase):
+    @skipUnlessDBFeature('has_select_for_update')
+    def test_aislamiento(self):
+        Evento.objects.update_or_create(pk=1,defaults=dict(fase='activo',abierto=False))
+        instalar()
+        Modulo.objects.update(estado='activo')
+        jobs=[]
+        for i in range(5):
+            u=User.objects.create_user('s'+str(i))
+            Inscripcion.objects.create(usuario=u,correo=u.username+'@example.invalid')
+            c=Client()
+            c.force_login(u)
+            b=c.get('/?m=II').context['book']
+            payload=dict(op='send',rev=0,choice=b.orden['4'].index(ITEMS[4]['key']),reason=u.username)
+            for _ in range(2):
+                clone=Client()
+                clone.cookies=c.cookies.copy()
+                jobs.append((clone,payload))
+        gate=Barrier(len(jobs))
+        def submit(job):
+            c,data=job
+            try:
+                gate.wait(timeout=12)
+                return c.post('/progreso/II/',data).status_code
+            finally:connections.close_all()
+        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+            self.assertCountEqual(list(pool.map(submit,jobs)),[200,409]*5)
+        self.assertEqual(Intento.objects.count(),5)
+        for x in Intento.objects.select_related('avance__alumno'):
+            self.assertEqual(x.razon,x.avance.alumno.username)
+            self.assertEqual(x.avance.paso,1)
