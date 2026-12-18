@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block body %}
 {% if form %}
-{% if alta or 'acceso' in request.GET or form.is_bound %}
+{% if 'alta' in request.GET and not evento.abierto %}<section class="wrap narrow"><h1>Inscripciones cerradas</h1><p>Si ya tenés cuenta, podés entrar al campus.</p><a class="btn" href="/?acceso">Iniciar sesión</a></section>
+{% elif alta or 'acceso' in request.GET or form.is_bound %}
 <section class="wrap identity"><article class="box"><small>Masterclass · 20 dic 2026</small>
 <h1>{% if alta %}Inscripción gratuita{% else %}Acceso al campus{% endif %}</h1>
 {% if alta %}<p>Solo mayores de 18 años. Creá tu contraseña desde el enlace que recibirás por correo.</p>{% endif %}

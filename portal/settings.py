@@ -184,7 +184,7 @@ if LIVE:
     if not ALLOWED_HOSTS or any(h.startswith('.') or '*' in h for h in ALLOWED_HOSTS):
         raise RuntimeError('Se requieren hosts explícitos')
     SECURE_CONTENT_TYPE_NOSNIFF=True
-    SECURE_REFERRER_POLICY='no-referrer'
+    SECURE_REFERRER_POLICY='same-origin'
     SESSION_COOKIE_SAMESITE='Lax'
     SESSION_COOKIE_NAME='__Host-aads'
     CSRF_COOKIE_NAME='__Host-aads-csrf'
@@ -238,3 +238,5 @@ if LIVE:
         raise RuntimeError('Se requieren claves independientes')
 if VERCEL:
     STORAGES['staticfiles']={'BACKEND':'django.contrib.staticfiles.storage.StaticFilesStorage'}
+
+CSRF_FAILURE_VIEW = 'aula.errors.csrf_failure'
