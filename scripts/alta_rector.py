@@ -21,9 +21,9 @@ def main():
     direct = 'ep-misty-heart-aqe52pzb.c-8.us-east-1.aws.neon.tech'
     if input('Escribí ALTA para crear tu cuenta en producción cerrada: ') != 'ALTA':
         raise SystemExit('Cancelado.')
-    username = input('Nombre de usuario nuevo para rectoría: ').strip()
-    if not username or username.startswith('-'):
-        raise SystemExit('Nombre no válido.')
+    username = 'rector'
+    email = 'gerencia@aads.education'
+    print(f'Cuenta autorizada: {username} ({email}).')
     owner = getpass('Contraseña de aads_owner en Neon: ')
     key = getpass('MFA_KEY de Production en Vercel: ').strip()
     Fernet(key)
@@ -48,8 +48,20 @@ def main():
         env[name] = secrets.token_urlsafe(48)
     def manage(*args):
         subprocess.run([sys.executable, 'manage.py', *args], cwd=root, env=env, check=True)
-    manage('createsuperuser', '--username', username)
+    # Usar Django para ejecutar también las señales post_migrate, no marcar SQL a mano.
+    manage('migrate', '--noinput')
+    with psycopg.connect(host=direct, user='aads_owner', password=owner,
+                         dbname='aads_events_prod', sslmode='verify-full',
+                         sslrootcert=certifi.where(), connect_timeout=15, autocommit=True) as db:
+        catalog = db.execute('SELECT codigo FROM aula_modulo ORDER BY codigo').fetchall()
+        expected = [('D',), ('ET',), ('EV',), ('I',), ('II',), ('III',), ('IV',), ('V',)]
+        if not catalog:
+            db.execute((root / 'ops' / 'mc20.sql').read_text(encoding='utf-8'))
+        elif catalog != expected:
+            raise SystemExit('Catálogo inesperado; no se creó ninguna cuenta.')
+    manage('createsuperuser', '--username', username, '--email', email)
     manage('factor', username)
+    print('Cuenta creada. Guarda el secreto en tu autenticador y las reservas fuera de línea.')
 
 
 if __name__ == '__main__':
