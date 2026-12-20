@@ -8,7 +8,7 @@ from django.shortcuts import render, get_object_or_404
 from django.utils.timezone import now
 from django.views.decorators.http import require_POST
 from .models import Evento, Modulo, Laboratorio, Avance, Cuaderno, Intento
-from .programa import ITEMS, UNITS, VERSION, EXAM, FIELDS
+from .programa import ITEMS, UNITS, VERSION, EXAM, FIELDS, CAMPUS_ORDER
 
 def instalar():
     for code in UNITS:
@@ -40,7 +40,8 @@ def campus(request,e,registro):
     books={b.avance.laboratorio_id:b for b in Cuaderno.objects.select_related('avance').filter(
         avance__alumno=request.user,avance__version=VERSION)}
     route=[]
-    for c,(title,hours,steps,intro) in UNITS.items():
+    for c in CAMPUS_ORDER:
+        title,hours,steps,intro=UNITS[c]
         if c not in modules:continue
         m=modules[c]
         b=books.get(m.laboratorio_id)
@@ -57,7 +58,7 @@ def campus(request,e,registro):
         if 'masterclass' in request.GET and not code:
             docs=list(resources)
             ctx['groups']=[(label,[d for d in docs if (d.modulo.codigo if d.modulo else '') in keys])
-                for label,keys in [('Materiales generales',('','ET','D','EV'))]+[('Pilar '+k+' · '+UNITS[k][0],(k,)) for k in ('I','II','III','V','IV')]]
+                for label,keys in [('Materiales generales',('','ET','D','EV'))]+[('Pilar '+k+' · '+UNITS[k][0],(k,)) for k in CAMPUS_ORDER[1:6]]]
     if code and code in modules and e.fase in ('activo','lectura'):
         m=modules[code]
         title,hours,steps,intro=UNITS[code]
@@ -66,9 +67,9 @@ def campus(request,e,registro):
         if not b and active:
             a,_=Avance.objects.get_or_create(alumno=request.user,laboratorio=m.laboratorio,version=VERSION)
             b,_=Cuaderno.objects.get_or_create(avance=a,defaults={'orden':orden(steps)})
-        pos=list(UNITS).index(code)
+        pos=CAMPUS_ORDER.index(code)
         ctx.update(title=title,hours=hours,intro=intro,book=b,state=m.estado,active=active,
-            nextcode=(list(UNITS)+[''])[pos+1],objectives=[ITEMS[i]['objetivo'] for i in steps])
+            nextcode=(*CAMPUS_ORDER,'')[pos+1],objectives=[ITEMS[i]['objetivo'] for i in steps])
         if b:
             ctx.update(history=b.avance.intento_set.order_by('-fecha'),draft=b.borrador)
             if b.avance.paso<len(steps) and active:

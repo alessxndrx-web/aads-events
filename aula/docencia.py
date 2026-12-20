@@ -8,7 +8,7 @@ from django.utils.timezone import now
 from django.http import HttpResponse
 from django.contrib import admin
 from .models import Inscripcion,Evento,Modulo,Cuaderno,Intento
-from .programa import UNITS,VERSION
+from .programa import UNITS,VERSION,CAMPUS_ORDER
 
 def panel(request,pk=None):
     if not settings.MC20 or not request.user.is_superuser:raise PermissionDenied
@@ -79,5 +79,5 @@ def panel(request,pk=None):
             answers=answers if pk else [],hints=sum(len(b.pistas) for b in subset)))
     modules={m.codigo:m for m in Modulo.objects.all()}
     return render(request,'filas.html' if 'fragment' in q else 'docencia.html',dict(
-        rows=rows,pk=pk,total=len(people),recent=recent,modules=[modules[c] for c in UNITS if c in modules],
+        rows=rows,pk=pk,total=len(people),recent=recent,modules=[modules[c] for c in CAMPUS_ORDER if c in modules],
         states=Inscripcion._meta.get_field('estado').choices,event=Evento.objects.get(pk=1)))

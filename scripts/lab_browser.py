@@ -73,6 +73,20 @@ with sync_playwright() as pw:
 
  size(1440)
  assert p.locator('.cards article').count()==5
+ assert p.locator('.railLab a[href^="/?m="]').evaluate_all("es=>es.map(e=>e.search)") == ['?m=ET','?m=I','?m=II','?m=III','?m=IV','?m=V','?m=D']
+ go('/?m=D')
+ for theme in ['light','dark']:
+  p.evaluate("(theme)=>{localStorage.setItem('aads-theme',theme);document.documentElement.dataset.theme=theme}",theme)
+  p.locator('.tty summary').click()
+  assert p.locator('.tty details li').count()==10
+  assert p.locator('.tty details').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(36, 43, 56)'
+  assert p.locator('.tty details summary').evaluate("e=>getComputedStyle(e).color")=='rgb(227, 235, 248)'
+  assert p.locator('.tty details li').first.evaluate("e=>getComputedStyle(e).color")=='rgb(227, 235, 248)'
+  size(1440);snap('Desafio-'+theme,1440,True)
+  size(390);snap('Desafio-'+theme,390,True)
+  p.locator('.tty summary').click()
+ p.evaluate("()=>{localStorage.setItem('aads-theme','light');document.documentElement.dataset.theme='light'}")
+ size(1440);go('/')
  snap('Laboratorios',1440,True)
  p.click('#fold');p.reload()
  assert p.is_visible('.labShell.folded')
@@ -81,7 +95,7 @@ with sync_playwright() as pw:
  go('/?masterclass')
  assert p.locator('.mc details').count()==6
  for d in p.locator('.mc summary').all():d.click()
- for code in ['I','II','III','V','IV']:
+ for code in ['I','II','III','IV','V']:
   size(1440)
   go('/?m='+code)
   assert not p.locator('a[href^="/material/"]').count()
