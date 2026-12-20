@@ -54,6 +54,11 @@ jobs:
           PGPORT: 55432
         run: |
           python manage.py migrate --noinput
+          for revision in 0008 0009 0010; do
+            echo "AADS_SQL_BEGIN_${revision}"
+            python manage.py sqlmigrate aula "$revision"
+            echo "AADS_SQL_END_${revision}"
+          done
           set -euo pipefail
           python manage.py test -v 2 2>&1 | tee postgres.log
         shell: bash
