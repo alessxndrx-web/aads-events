@@ -6,7 +6,6 @@ if(form){
   function save(op){
     clearTimeout(timer);
     const data=new FormData(form), version=serial;
-    if(document.querySelector('#decision') && data.get('choice'))data.set('choice',String(Number(data.get('choice'))-1));
     data.set('op',op);
     queue=queue.then(async()=>{
       if(conflict)return;

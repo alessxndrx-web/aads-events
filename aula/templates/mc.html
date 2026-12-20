@@ -30,7 +30,7 @@
 {% for qid,text,choices,selected in exam %}<fieldset><legend>{{qid}} · {{text}}</legend>
 {% for index,label in choices %}<label><input type="radio" required name="{{qid}}" value="{{index}}" {% if selected == index %}checked{% endif %}>{{label}}</label>{% endfor %}</fieldset>{% endfor %}
 {% else %}
-{% if practice %}<div id="decision" hidden><ol>{% for value,option in options %}<li>{{option}}</li>{% endfor %}</ol><label>Decisión<input name="choice" inputmode="numeric" required pattern="[1-3]" maxlength="1" value="{{draft.choice|add:1|default:''}}"></label>{% else %}<fieldset><legend>Tu decisión</legend>{% for value,option in options %}<label><input required type="radio" name="choice" value="{{value}}" {% if draft.choice == value %}checked{% endif %}>{{option}}</label>{% endfor %}</fieldset>{% endif %}
+{% if practice %}<div id="decision" hidden>{% endif %}<fieldset class="decisionOptions"><legend>Tu decisión · elegí una opción</legend>{% for value,option in options %}<label><input required type="radio" name="choice" value="{{value}}" {% if draft.choice == value %}checked{% endif %}><span>{{option}}</span></label>{% endfor %}</fieldset>
 <label>¿Qué evidencia respalda tu decisión?<textarea required maxlength="500" name="reason">{{draft.reason}}</textarea></label>
 <input type="hidden" name="notes" value="{{draft.notes}}"><input type="hidden" name="trace" value="{{draft.trace}}">
 {% endif %}

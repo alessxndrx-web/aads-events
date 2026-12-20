@@ -116,8 +116,7 @@ with sync_playwright() as pw:
      p.click('form[action="/salir/"] button')
      login();go('/?m=I')
      assert p.input_value('#work textarea')=='Ensayo personal'
-    if n>1:p.fill('[name=choice]',str(1+book.orden[str(n)].index(ITEMS[n]['key'])))
-    else:p.check('[name=choice][value="'+str(book.orden[str(n)].index(ITEMS[n]['key']))+'"]')
+    p.check('[name=choice][value="'+str(book.orden[str(n)].index(ITEMS[n]['key']))+'"]')
    elif n==13:
     for field in p.locator('#work textarea').all():field.fill('Prueba')
    else:

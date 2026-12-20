@@ -130,6 +130,9 @@ with sync_playwright() as pw:
   for command in ['pwd','ls','desconocido','clear','cat '+filename]:
    p.fill('#command input',command);p.press('#command input','Enter')
   assert p.is_visible('#decision')
+  assert p.locator('#decision input[type=radio]').count()==3
+  p.locator('#decision input[type=radio]').nth(1).check()
+  p.fill('[name=reason]','Justificación individual de prueba')
   p.wait_for_selector('output:has-text("Borrador guardado")')
   p.locator('#instrument select').first.select_option(index=1)
   p.wait_for_selector('output:has-text("Borrador guardado")')
@@ -137,6 +140,8 @@ with sync_playwright() as pw:
   snap(code,1440,True)
   p.reload()
   assert p.is_visible('#decision')
+  assert p.locator('#decision input[type=radio]').nth(1).is_checked()
+  assert p.locator('[name=reason]').input_value()=='Justificación individual de prueba'
   assert p.locator('#instrument select').first.evaluate('e=>e.selectedIndex')==1
   size(390);snap(code,390,True)
   print(code,issues[-3:],flush=True)
