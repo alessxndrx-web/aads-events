@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% load static %}
-{% block extra %}<link rel="stylesheet" href="{% static 'mc.css' %}"><script defer src="{% static 'visor.js' %}"></script><script defer src="{% static 'mc.js' %}"></script>{% endblock %}
+{% block extra %}<link rel="stylesheet" href="{% static 'mc.css' %}"><script defer src="{% static 'visor.js' %}"></script><script defer src="{% static 'audit.js' %}"></script><script defer src="{% static 'mc.js' %}"></script>{% endblock %}
 {% block body %}
 <div class="labShell"><aside class="railLab"><button type="button" id="menuLab" aria-expanded="false">☰ Módulos</button><nav><div class="mast"><strong>AADS<span>.</span></strong><button id="fold" aria-label="Compactar barra lateral" aria-expanded="true">⇤</button></div>
 <small>Mi campus</small>
@@ -24,7 +24,7 @@
 {% if n > 1 and n < 14 %}<div id="tools">{% include 'visor.html' %}{% if practice %}<section id="bench" data-step="{{n}}"><small>Estación de trabajo</small><h3></h3><div id="instrument"></div><output id="observation"></output><button type="button" id="attach">Añadir a mi justificación</button></section>{% endif %}</div>{% endif %}
 <div id="answer">
 <form method="post" action="/progreso/{{code}}/" id="work">{% csrf_token %}<input type="hidden" name="rev" value="{{book.revision}}">
-{% if n == 13 %}<p>Fundamentá cada punto con el expediente. El docente revisará tu entrega. Una vez enviada no se puede editar.</p>
+{% if n == 13 %}<p>Auditá el portal ficticio: delimitá el alcance, comprobá la sesión, contrastá permisos y errores, y reevaluá la corrección. Documentá las solicitudes y respuestas observadas. Una vez enviada no se puede editar.</p><input type="hidden" name="audit" value="{{draft.audit}}">
 {% for f,value in fields %}<label>{{f}}<textarea name="{{f}}" required maxlength="1000">{{value}}</textarea></label>{% endfor %}
 {% elif n == 14 %}<p>Elegí una opción por pregunta. Revisá las seis antes del único envío.</p>
 {% for qid,text,choices,selected in exam %}<fieldset><legend>{{qid}} · {{text}}</legend>

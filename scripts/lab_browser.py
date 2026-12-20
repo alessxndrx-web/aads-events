@@ -75,16 +75,28 @@ with sync_playwright() as pw:
  assert p.locator('.cards article').count()==5
  assert p.locator('.railLab a[href^="/?m="]').evaluate_all("es=>es.map(e=>e.search)") == ['?m=I','?m=II','?m=III','?m=IV','?m=V','?m=D']
  go('/?m=D')
+ assert p.locator('#auditLab').count()==1
+ def audit(command,expected):
+  p.fill('#auditCommand input',command);p.press('#auditCommand input','Enter')
+  assert expected in p.locator('#auditScreen').inner_text()
+ host='http://portal.aads.test'
+ audit('curl.exe -i '+host+'/api/constancias/501','401 Unauthorized')
+ audit('curl.exe -i -X POST '+host+'/login -d "usuario=alumno&clave=demo"','Set-Cookie: sesion=demo-alumno')
+ prefix='curl.exe -i -b "sesion=demo-alumno" '+host
+ audit(prefix+'/api/constancias/501','EST-305')
+ audit(prefix+'/api/constancias/502','EST-418')
+ audit(prefix+'/api/constancias/999','500 Internal Server Error')
+ audit('curl.exe -i https://example.invalid/','fuera del alcance')
+ p.click('#auditFix')
+ audit(prefix+'/api/constancias/502','403 Forbidden')
+ audit(prefix+'/api/constancias/999','404 Not Found')
+ p.wait_for_selector('output:has-text("Borrador guardado")')
+ p.reload()
+ assert 'Versión corregida' in p.locator('#auditVersion').inner_text()
  for theme in ['light','dark']:
   p.evaluate("(theme)=>{localStorage.setItem('aads-theme',theme);document.documentElement.dataset.theme=theme}",theme)
-  p.locator('.tty summary').click()
-  assert p.locator('.tty details li').count()==10
-  assert p.locator('.tty details').evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(36, 43, 56)'
-  assert p.locator('.tty details summary').evaluate("e=>getComputedStyle(e).color")=='rgb(227, 235, 248)'
-  assert p.locator('.tty details li').first.evaluate("e=>getComputedStyle(e).color")=='rgb(227, 235, 248)'
   size(1440);snap('Desafio-'+theme,1440,True)
   size(390);snap('Desafio-'+theme,390,True)
-  p.locator('.tty summary').click()
  p.evaluate("()=>{localStorage.setItem('aads-theme','light');document.documentElement.dataset.theme='light'}")
  size(1440);go('/')
  snap('Laboratorios',1440,True)

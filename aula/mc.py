@@ -125,7 +125,8 @@ def guardar(request,code):
         answers={k:data.get(k,'').strip() for k in keys}
         if any(len(v)>1000 or (n==14 and v not in ('','0','1','2','3')) for v in answers.values()):
             return error('Respuesta inválida.')
-        b.borrador=answers
+        b.borrador=dict(answers)
+        if n==13:b.borrador['audit']=data.get('audit','')[:6000]
         if op=='send':
             if not all(answers.values()):return error('Completá todos los campos.')
             if n==14:
