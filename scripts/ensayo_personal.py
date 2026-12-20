@@ -24,7 +24,7 @@ def main():
     os.chdir(root)
     sys.path.insert(0,str(root))
     os.environ.update(AADS_SECRET=secrets.token_urlsafe(60),DJANGO_SETTINGS_MODULE='portal.settings',
-                      AADS_EMAIL_DISPATCH_MODE='outbox',AADS_TLS='0')
+                      AADS_MC20='1',AADS_EMAIL_DISPATCH_MODE='outbox',AADS_TLS='0')
     import django
     django.setup()
     from django.conf import settings
@@ -54,7 +54,18 @@ def main():
         Inscripcion.objects.create(usuario=u,nombre='Ensayo local',correo=alias,verificado=now(),franja='adulto')
         a=User.objects.create_superuser('rector','rector@example.invalid',rector)
         seed,_=configurar(a)
-        Evento.objects.update(abierto=False,sala=False,evaluacion=False)
+        from aula.mc import instalar
+        from aula.models import Material
+        from aula.materiales import validar
+        instalar()
+        for title in ('Masterclass_Overview','Official_Schedule','Student_Handbook','Student_Activity_Guide'):
+            doc=next((root.parent/'material20'/'Student').rglob(title+'.pdf'),None)
+            if doc:
+                raw=validar(doc.read_bytes())
+                Material.objects.create(titulo=title,autor=a,descripcion='Copia local para ensayo',
+                    categoria='MC20',pdf=raw,tamano=len(raw),estado='publicado',publico='alumno',publicado=now())
+        Evento.objects.update(fase='activo',abierto=False,sala=False,evaluacion=False)
+        print('Desde /control/curso/ habilitá ET y los módulos que quieras ensayar.')
         print('Solo en tu autenticador, añadí una cuenta temporal AADS Local (TOTP 6 dígitos, 30 s):')
         print(seed)
         input('Pulsá Enter al terminar. No compartás la pantalla. ')
