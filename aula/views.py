@@ -321,3 +321,65 @@ def renovar(request):
             update_session_auth_hash(request,user)
             return redirect('/')
     return render(request,'credenciales.html',dict(form=form,provisional=provisional))
+
+
+class PrealtaLote(forms.Form):
+    nombres=forms.CharField(label='Nombres completos, uno por línea',max_length=5000,
+        widget=forms.Textarea(attrs={'rows':14,'required':True}))
+    def clean_nombres(self):
+        names=[n.strip() for n in self.cleaned_data['nombres'].splitlines() if n.strip()]
+        if not 1<=len(names)<=40 or any(len(n)>120 or not any(ch.isalpha() for ch in n) for n in names):
+            raise forms.ValidationError('Ingresá entre 1 y 40 nombres válidos (máximo 120 caracteres).')
+        if len({n.casefold() for n in names})!=len(names):
+            raise forms.ValidationError('La lista contiene nombres repetidos.')
+        return names
+
+
+@sensitive_post_parameters()
+def prealta_lote(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    form=PrealtaLote(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        import secrets
+        from django.contrib import admin
+        from django.db.models import Q
+        from django.utils.text import slugify
+        names=form.cleaned_data['nombres']
+        lines=['AADS — ACCESOS PROVISIONALES — SOLO RECTORÍA',
+            'https://aads-events-production.vercel.app/?acceso',
+            'Entregá a cada participante solo su usuario y clave. No compartas el listado completo.',
+            'Primer acceso: confirmación de edad, aceptación de condiciones y cambio obligatorio de clave.',
+            'Correo pendiente de verificación; no hay recuperación por correo todavía.','']
+        try:
+            with transaction.atomic():
+                e=Evento.objects.select_for_update().get(pk=1)
+                cap=min(e.cupo,settings.ADMISSION_LIMIT) if e.cupo is not None else settings.ADMISSION_LIMIT
+                if e.fase not in ('preparacion','activo') or Inscripcion.objects.count()+len(names)>cap:
+                    raise SinCupo
+                if any(Inscripcion.objects.filter(nombre__iexact=n).exists() for n in names):
+                    raise IntegrityError('Nombre ya matriculado')
+                for name in names:
+                    parts=slugify(name).split('-')
+                    base='.'.join([parts[0],parts[-1]]) if len(parts)>1 else parts[0] if parts else 'alumno'
+                    base=(base or 'alumno')[:32]
+                    alias=base
+                    idx=1
+                    while User.objects.filter(username__iexact=alias).exists() or Inscripcion.objects.filter(Q(alias=alias)|Q(carnet=alias)).exists():
+                        idx+=1
+                        alias=f'{base}.{idx}'
+                    key=secrets.token_urlsafe(18)
+                    user=User.objects.create_user(username=alias,password=key)
+                    obj=Inscripcion.objects.create(usuario=user,nombre=name,alias=alias,
+                        correo=None,pais='',experiencia='',franja='sin_dato',condiciones='',
+                        estado='Confirmada',temporal=True,verificado=None,envio='Prealta sin correo')
+                    admin.site._registry[Inscripcion].log_addition(request,obj,'Prealta sin correo; consentimiento y cambio de clave pendientes')
+                    lines.extend([name,'Usuario: '+alias,'Contraseña temporal: '+key,''])
+        except SinCupo:
+            form.add_error(None,'Sin cupo suficiente o evento finalizado. No se creó ninguna cuenta.')
+        except IntegrityError:
+            form.add_error(None,'Hay un nombre ya matriculado o identificador ocupado. No se creó ninguna cuenta.')
+        else:
+            return HttpResponse('\n'.join(lines),content_type='text/plain; charset=utf-8',
+                headers={'Content-Disposition':'attachment; filename=AADS_Accesos_Provisionales.txt','Cache-Control':'private, no-store'})
+    return render(request,'prealta_lote.html',dict(form=form))

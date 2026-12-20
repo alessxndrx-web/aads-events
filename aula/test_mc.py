@@ -76,6 +76,25 @@ class Campus(TestCase):
         self.assertContains(staff.post(path,data),'en uso')
         self.assertFalse(User.objects.filter(username=data['correo']).exists())
 
+    def test_prealta_lote(self):
+        staff=self.teacher()
+        path='/control/estudiantes/'
+        self.assertEqual(self.client.get(path).status_code,403)
+        ans=staff.post(path,dict(nombres='Una Persona\nOtra Persona'))
+        self.assertEqual(ans.status_code,200)
+        self.assertIn('attachment',ans['Content-Disposition'])
+        created=Inscripcion.objects.filter(correo__isnull=True)
+        self.assertEqual(created.count(),2)
+        for r in created:
+            self.assertTrue(r.temporal)
+            self.assertIsNone(r.verificado)
+            self.assertFalse(r.usuario.is_staff)
+            self.assertFalse(r.usuario.is_superuser)
+            self.assertEqual(r.condiciones,'')
+        retry=staff.post(path,dict(nombres='Una Persona\nTercera Persona'))
+        self.assertContains(retry,'No se creó ninguna cuenta')
+        self.assertEqual(created.count(),2)
+
     def test_preingreso_sin_correo(self):
         import secrets
         from django.test import Client

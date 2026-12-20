@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block body %}
+<section class="wrap narrow"><article class="box">
+<a href="/control/curso/">Volver al grupo</a><h1>Accesos provisionales</h1>
+<p>Creá cuentas individuales sin correo. El estudiante confirmará su edad y condiciones al ingresar y deberá reemplazar su contraseña temporal. El correo puede incorporarse después.</p>
+<form method="post" class="account">{% csrf_token %}{{form.as_p}}<button class="primary">Crear y descargar TXT privado</button></form>
+<p>Descargá una sola vez y entregá cada clave de forma individual. No compartas el documento completo con los estudiantes.</p>
+</article></section>{% endblock %}
