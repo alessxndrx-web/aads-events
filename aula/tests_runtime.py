@@ -38,6 +38,13 @@ class Runtime(TestCase):
         tests.Control.setUp(self)
         tests.Control.test_recuperacion(self)
 
+    @override_settings(MC20=True)
+    def test_renovacion_provisional_con_rol_restringido(self):
+        from .test_mc import Campus
+        Campus.setUp(self)
+        self.restrict()
+        Campus.test_preingreso_sin_correo(self)
+
     def test_staff_and_cleanup(self):
         staff=User.objects.create_superuser('qa',password=secrets.token_hex())
         from .seguridad import configurar
