@@ -51,6 +51,9 @@ for count in map(int,sys.argv[1:]):
                 for n in steps:
                     url='/progreso/'+code+'/'
                     data={'reason':u.username}
+                    if 1<n<13:
+                        from aula.terminal import FILES
+                        data['trace']='cat '+FILES[n][0]
                     if n<13:data['choice']=b.orden[str(n)].index(ITEMS[n]['key'])
                     elif n==13:data.update({k:u.username for k in FIELDS})
                     else:data.update({k:b.orden[k].index(key) for k,_,_,key in EXAM})

@@ -1,21 +1,23 @@
 {% extends 'base.html' %}{% load static %}
 {% block extra %}<link rel="stylesheet" href="{% static 'mc.css' %}"><script defer src="{% static 'visor.js' %}"></script><script defer src="{% static 'mc.js' %}"></script>{% endblock %}
 {% block body %}
-<div class="mc">{{pulse|json_script:"pulse"}}
+<div class="labShell"><aside class="railLab"><button type="button" id="menuLab" aria-expanded="false">☰ Módulos</button><nav><small>Campus AADS</small><a href="/?clases">Clases</a><a href="/">Laboratorios</a>
+{% for row in route %}{% if row.code != 'EV' %}<a href="/?m={{row.code}}" {% if code == row.code %}aria-current="page"{% endif %}><b>{{row.code}}</b> {{row.title}} <span>{{row.done}}/{{row.total}}</span></a>{% endif %}{% endfor %}
+<a href="/?evaluacion">Evaluación</a><a href="/?certificado">Constancia</a></nav></aside><div class="mc">{{pulse|json_script:"pulse"}}
 
 <p id="update" role="status" hidden>Cambio docente · <a href="">Actualizar</a></p>
 {% if title %}
-<a href="/">← Laboratorios</a><h1 class="compact">{{title}}</h1>
+<h1 class="compact">{{title}}</h1>
 {% if n %}
 <div class="desk {% if n == 14 or n == 1 %}solo{% endif %}">
 {% if n > 1 and n < 14 %}<nav class="mobileTabs"><a href="#task">Consigna</a><a href="#tools">Simulador</a><a href="#answer">Respuesta</a></nav>{% endif %}
 <section id="task"><small>Actividad {{n}}</small>
-{% for id,name,prompt in picker %}<details {% if id == n %}open{% endif %}><summary>{{forloop.counter}} · {{name}}</summary>{% if id < 13 %}{{prompt}}{% endif %}{% if id > n %}<p>Completá el ejercicio actual para responder.</p>{% elif id < n %} ✓ Completado{% endif %}</details>{% endfor %}
+{% for id,name,prompt in picker %}<details {% if id == n %}open{% endif %}><summary>{{forloop.counter}} · {{name}}</summary>{% if id < 13 %}{{prompt}}{% endif %}{% if id > n %}{% elif id < n %} ✓ Completado{% endif %}</details>{% endfor %}
 {% if n < 13 %}<p>Intentos · {{tries}}</p>{% endif %}
 {% if n == 1 %}{{evidence}}{% endif %}
 </section>
 {% if n > 1 and n < 14 %}<div id="tools">{% include 'visor.html' %}</div>{% endif %}
-<div id="answer">{% if n > 1 and n < 13 %}<details open><summary>Evidencia</summary>{{evidence}}</details>{% endif %}
+<div id="answer">
 <form method="post" action="/progreso/{{code}}/" id="work">{% csrf_token %}<input type="hidden" name="rev" value="{{book.revision}}">
 {% if n == 13 %}<p>Fundamentá cada punto con el expediente. El docente revisará tu entrega. Una vez enviada no se puede editar.</p>
 {% for f,value in fields %}<label>{{f}}<textarea name="{{f}}" required maxlength="1000">{{value}}</textarea></label>{% endfor %}
@@ -23,11 +25,11 @@
 {% for qid,text,choices,selected in exam %}<fieldset><legend>{{qid}} · {{text}}</legend>
 {% for index,label in choices %}<label><input type="radio" required name="{{qid}}" value="{{index}}" {% if selected == index %}checked{% endif %}>{{label}}</label>{% endfor %}</fieldset>{% endfor %}
 {% else %}
-<fieldset><legend>Tu decisión</legend>{% for value,option in options %}<label><input required type="radio" name="choice" value="{{value}}" {% if draft.choice == value %}checked{% endif %}>{{option}}</label>{% endfor %}</fieldset>
+{% if practice %}<div id="decision" hidden><ol>{% for value,option in options %}<li>{{option}}</li>{% endfor %}</ol><label>Decisión<input name="choice" inputmode="numeric" required pattern="[1-3]" maxlength="1" value="{{draft.choice|add:1|default:''}}"></label>{% else %}<fieldset><legend>Tu decisión</legend>{% for value,option in options %}<label><input required type="radio" name="choice" value="{{value}}" {% if draft.choice == value %}checked{% endif %}>{{option}}</label>{% endfor %}</fieldset>{% endif %}
 <label>¿Qué evidencia respalda tu decisión?<textarea required maxlength="500" name="reason">{{draft.reason}}</textarea></label>
-<input type="hidden" name="trace" value="{{draft.trace}}"><p id="hint">{{hint}}</p><button type="button" id="tip">Consultar pista</button>
+<input type="hidden" name="trace" value="{{draft.trace}}">
 {% endif %}
-<button class="primary" type="submit">{% if n < 13 %}Comprobar respuesta{% else %}Enviar definitivamente{% endif %}</button><output role="status"></output><a id="nextTask" hidden href="/?m={{code}}">Continuar al siguiente ejercicio →</a></form></div></div>
+<button class="primary" type="submit">{% if n < 13 %}Comprobar respuesta{% else %}Enviar definitivamente{% endif %}</button><output role="status"></output>{% if practice %}</div>{% endif %}<a id="nextTask" hidden href="/?m={{code}}">Continuar al siguiente ejercicio →</a></form></div></div>
 {% elif book.enviado %}<article><small>Completado · {{book.enviado}}</small>{% if code == 'EV' %}<h2>Resultado · {{book.puntos}}/6</h2><p>El resultado académico es independiente de la constancia.</p>{% elif code == 'D' %}<p>{{book.valoracion|default:"Pendiente de revisión docente"}}</p>{% for label,text in book.entrega.items %}<p><b>{{label}}</b> · {{text}}</p>{% endfor %}{% endif %}
 <a class="btn primary" href="{% if nextcode %}/?m={{nextcode}}{% else %}/?masterclass{% endif %}">Continuar</a></article>
 {% else %}<p>Esperá la habilitación docente. Tu progreso se conserva.</p>{% endif %}
@@ -47,4 +49,4 @@
 <article><small>Pilar {{row.code}} · {{row.total}} ejercicios</small><h2>{{row.title}}</h2><progress max="{{row.total}}" value="{{row.done}}"></progress><p>{{row.done}}/{{row.total}}</p>
 <a class="btn primary" href="/?m={{row.code}}">{% if row.done == row.total %}Ver resultado{% elif row.done %}Continuar{% else %}Comenzar{% endif %} →</a></article>{% endif %}{% endfor %}</div>
 <h3>Actividades complementarias</h3><div class="strip"><a class="btn" href="/?m=ET">Bienvenida y ética</a><a class="btn" href="/?m=D">Desafío integrador</a></div>
-{% endif %}</div>{% endblock %}
+{% endif %}</div></div>{% endblock %}

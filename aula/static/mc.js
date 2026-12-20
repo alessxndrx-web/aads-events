@@ -6,6 +6,7 @@ if(form){
   function save(op){
     clearTimeout(timer);
     const data=new FormData(form), version=serial;
+    if(document.querySelector('#decision') && data.get('choice'))data.set('choice',String(Number(data.get('choice'))-1));
     data.set('op',op);
     queue=queue.then(async()=>{
       if(conflict)return;
@@ -23,7 +24,6 @@ if(form){
         }
         form.elements.rev.value=result.rev;
         if(version===serial)dirty=false;
-        if(result.hint)document.querySelector('#hint').textContent=result.hint;
         out.textContent='Borrador guardado';
         if(op==='send'){
           conflict=true;dirty=false;
@@ -43,8 +43,6 @@ if(form){
     });
   }
   form.oninput=()=>{dirty=true;serial++;clearTimeout(timer);timer=setTimeout(()=>save('draft'),1250);};
-  const tip=document.querySelector('#tip');
-  if(tip)tip.onclick=()=>save('hint');
   form.onsubmit=e=>{
     e.preventDefault();
     if(sending||conflict)return;
@@ -64,3 +62,6 @@ setInterval(async()=>{
     }
   }catch{}
 },20000);
+
+const menuLab=document.querySelector('#menuLab');
+menuLab.onclick=()=>menuLab.setAttribute('aria-expanded',String(menuLab.getAttribute('aria-expanded')!=='true'));
