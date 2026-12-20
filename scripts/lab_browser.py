@@ -73,7 +73,7 @@ with sync_playwright() as pw:
 
  size(1440)
  assert p.locator('.cards article').count()==5
- assert p.locator('.railLab a[href^="/?m="]').evaluate_all("es=>es.map(e=>e.search)") == ['?m=ET','?m=I','?m=II','?m=III','?m=IV','?m=V','?m=D']
+ assert p.locator('.railLab a[href^="/?m="]').evaluate_all("es=>es.map(e=>e.search)") == ['?m=I','?m=II','?m=III','?m=IV','?m=V','?m=D']
  go('/?m=D')
  for theme in ['light','dark']:
   p.evaluate("(theme)=>{localStorage.setItem('aads-theme',theme);document.documentElement.dataset.theme=theme}",theme)

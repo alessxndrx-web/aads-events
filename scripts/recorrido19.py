@@ -36,7 +36,7 @@ a=User.objects.create_superuser('qa','qa@example.invalid',pw1)
 seed,_=configurar(a)
 portal.urls.urlpatterns.append(path('qa/<int:code>/',lambda request,code:HttpResponse(status=code)))
 from aula.models import Material,Cuaderno
-from aula.programa import ITEMS,EXAM,UNITS
+from aula.programa import CAMPUS_ORDER,ITEMS,EXAM,UNITS
 from django.core import mail
 from pypdf import PdfWriter
 from io import BytesIO
@@ -94,7 +94,8 @@ with sync_playwright() as pw:
  with p.expect_download() as download:p.click('a[href="/material/'+str(doc.pk)+'/"]')
  assert download.value.path().read_bytes()==raw
  print('OK alta, correo local, login y descarga',flush=True)
- for code,(_,_,steps,_) in UNITS.items():
+ for code in CAMPUS_ORDER:
+  steps=UNITS[code][2]
   go('/?m='+code)
   for n in steps:
    book=dbpool.submit(Cuaderno.objects.get,avance__alumno=student,avance__laboratorio__modulo__codigo=code).result()
@@ -110,10 +111,10 @@ with sync_playwright() as pw:
     print('Instrumento',n,flush=True)
    if n<=12:
     p.fill('#work textarea','Ensayo personal')
-    if n==1:
+    if n==2:
      p.wait_for_selector('output:has-text("Borrador guardado")')
      p.click('form[action="/salir/"] button')
-     login();go('/?m=ET')
+     login();go('/?m=I')
      assert p.input_value('#work textarea')=='Ensayo personal'
     if n>1:p.fill('[name=choice]',str(1+book.orden[str(n)].index(ITEMS[n]['key'])))
     else:p.check('[name=choice][value="'+str(book.orden[str(n)].index(ITEMS[n]['key']))+'"]')
@@ -132,7 +133,7 @@ with sync_playwright() as pw:
  p.click('form[action="/salir/"] button')
  go('/rectoria/login/');p.fill('#id_username','qa');p.fill('#id_password',pw1);p.click('input[type=submit]')
  p.fill('[name=codigo]',pyotp.TOTP(seed).now());p.click('main form button')
- go('/control/curso/');assert '14/14' in p.inner_text('body')
+ go('/control/curso/');assert '13/13' in p.inner_text('body')
  print('OK MFA y resultados',issues)
  b.close()
 server.close()

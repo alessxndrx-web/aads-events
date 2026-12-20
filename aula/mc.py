@@ -4,11 +4,11 @@ from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.http import Http404, JsonResponse
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
 from django.utils.timezone import now
 from django.views.decorators.http import require_POST
 from .models import Evento, Modulo, Laboratorio, Avance, Cuaderno, Intento
-from .programa import ITEMS, UNITS, VERSION, EXAM, FIELDS, CAMPUS_ORDER
+from .programa import ITEMS, UNITS, VERSION, EXAM, FIELDS, CAMPUS_ORDER, CAMPUS_TOTAL
 
 def instalar():
     for code in UNITS:
@@ -48,7 +48,8 @@ def campus(request,e,registro):
         route.append(dict(code=c,title=title,hours=hours,total=len(steps),state=m.estado,
                           done=b.avance.paso if b else 0,active=abierto(m,e)))
     code='EV' if 'evaluacion' in request.GET else request.GET.get('m','')
-    ctx=dict(registro=registro,evento=e,route=route,code=code,pulse=cambios(e),
+    if code and code not in CAMPUS_ORDER:return redirect('/')
+    ctx=dict(total_steps=CAMPUS_TOTAL,registro=registro,evento=e,route=route,code=code,pulse=cambios(e),
              done=sum(row['done'] for row in route))
     if e.fase in ('activo','lectura'):
         from .materiales import publicados
@@ -58,7 +59,7 @@ def campus(request,e,registro):
         if 'masterclass' in request.GET and not code:
             docs=list(resources)
             ctx['groups']=[(label,[d for d in docs if (d.modulo.codigo if d.modulo else '') in keys])
-                for label,keys in [('Materiales generales',('','ET','D','EV'))]+[('Pilar '+k+' · '+UNITS[k][0],(k,)) for k in CAMPUS_ORDER[1:6]]]
+                for label,keys in [('Materiales generales',('','ET','D','EV'))]+[('Pilar '+k+' · '+UNITS[k][0],(k,)) for k in CAMPUS_ORDER[:5]]]
     if code and code in modules and e.fase in ('activo','lectura'):
         m=modules[code]
         title,hours,steps,intro=UNITS[code]
@@ -100,6 +101,7 @@ def error(reason,status=400):
 @require_POST
 @transaction.atomic
 def guardar(request,code):
+    if code not in CAMPUS_ORDER:raise Http404
     if not settings.MC20 or not getattr(request,'_inscripcion',None):raise Http404
     # Compare-and-swap on the personal notebook under a row lock.
     m=get_object_or_404(Modulo,codigo=code)

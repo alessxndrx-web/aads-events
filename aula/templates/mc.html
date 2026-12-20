@@ -49,9 +49,9 @@
 {% for doc in docs %}<a class="resource" href="/material/{{doc.pk}}/">{{doc.titulo}} · PDF v{{doc.version}} ↓<br>{{doc.descripcion}}</a>{% empty %}Sin publicaciones{% endfor %}</details>{% endfor %}
 {% elif 'clases' in request.GET %}<h1>Clases</h1><article><small>Masterclass</small><h2>Hacking ético en la era de la IA</h2><a class="btn primary" href="/?masterclass">Abrir Masterclass →</a></article>
 {% else %}
-<section class="welcome"><div><small>Masterclass · Ciberseguridad</small><h1>Hola, {{registro.nombre|truncatechars:32}}</h1><p>Hacking ético en la era de la inteligencia artificial</p><a class="btn primary" href="/?masterclass">Entrar a la clase →</a></div><div class="meter"><small>Recorrido · {{done}}/14</small><progress max="14" value="{{done}}"></progress><p>Actividades completadas</p></div></section><h2>Laboratorios</h2>
+<section class="welcome"><div><small>Masterclass · Ciberseguridad</small><h1>Hola, {{registro.nombre|truncatechars:32}}</h1><p>Hacking ético en la era de la inteligencia artificial</p><a class="btn primary" href="/?masterclass">Entrar a la clase →</a></div><div class="meter"><small>Recorrido · {{done}}/{{total_steps}}</small><progress max="{{total_steps}}" value="{{done}}"></progress><p>Actividades completadas</p></div></section><h2>Laboratorios</h2>
 <div class="cards">{% for row in route %}{% if row.code != 'ET' and row.code != 'D' and row.code != 'EV' %}
 <article><small>Pilar {{row.code}} · {{row.total}} ejercicios</small><h2>{{row.title}}</h2><progress max="{{row.total}}" value="{{row.done}}"></progress><p>{{row.done}}/{{row.total}}</p>
 <a class="btn primary" href="/?m={{row.code}}">{% if row.done == row.total %}Ver resultado{% elif row.done %}Continuar{% else %}Comenzar{% endif %} →</a></article>{% endif %}{% endfor %}</div>
-<h3>Actividades complementarias</h3><div class="strip"><a class="btn" href="/?m=ET">Bienvenida y ética</a><a class="btn" href="/?m=D">Desafío integrador</a></div>
+<h3>Actividades complementarias</h3><div class="strip"><a class="btn" href="/?m=D">Desafío integrador</a></div>
 {% endif %}</div></div>{% endblock %}

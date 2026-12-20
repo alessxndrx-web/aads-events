@@ -1,6 +1,6 @@
 from django.test import TestCase,override_settings
 from django.template.loader import render_to_string
-from .programa import ITEMS,UNITS
+from .programa import ITEMS,UNITS,CAMPUS_ORDER
 
 class Mapa(TestCase):
     def test_visores(self):
@@ -153,10 +153,21 @@ class Campus(TestCase):
         self.assertEqual(self.client.post('/progreso/II/',dict(op='draft',rev=0)).status_code,423)
 
 
+    def test_welcome_retired(self):
+        self.assertNotContains(self.client.get('/'),'/?m=ET')
+        self.assertRedirects(self.client.get('/?m=ET'),'/')
+        self.assertEqual(self.client.post('/progreso/ET/',dict(op='draft',rev=0)).status_code,404)
+
     def test_completo(self):
         from .programa import EXAM,FIELDS
         staff=self.teacher()
-        for code,(_,_,steps,_) in UNITS.items():
+        from .models import Avance
+        from .programa import VERSION
+        legacy=Avance.objects.create(alumno=self.u,laboratorio=Modulo.objects.get(codigo='ET').laboratorio,version=VERSION,paso=1)
+        Cuaderno.objects.create(avance=legacy,orden={'1':[0,1,2]})
+        self.assertContains(self.client.get('/'),'0/13')
+        for code in CAMPUS_ORDER:
+            steps=UNITS[code][2]
             for n in steps:
                 page=self.client.get('/?m='+code)
                 b=page.context['book']
@@ -175,14 +186,14 @@ class Campus(TestCase):
                 self.assertEqual(self.client.post(url,data).status_code,200)
                 if n>=13:self.assertEqual(self.client.post(url,data).status_code,409)
         self.assertContains(self.client.get('/?evaluacion'),'6/6')
-        self.assertContains(self.client.get('/'),'14/14')
+        self.assertContains(self.client.get('/'),'13/13')
         path=f'/control/curso/{self.u.inscripcion.pk}/'
         self.assertContains(staff.get(path),'Ejemplo Hallazgo')
         self.assertEqual(staff.post(path,dict(review='Buen análisis')).status_code,302)
         self.assertContains(self.client.get('/?m=D'),'Buen análisis')
         download=staff.post('/rectoria/aula/inscripcion/',dict(action='exportar',_selected_action=self.u.inscripcion.pk,index=0))
         self.assertContains(download,'puntos_sobre_6')
-        self.assertContains(download,',14,Revisado,6,')
+        self.assertContains(download,',13,Revisado,6,')
 
     @override_settings(ADMISSION_LIMIT=40)
     def test_limite_rectoria(self):

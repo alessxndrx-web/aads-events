@@ -8,7 +8,7 @@ from django.utils.timezone import now
 from django.http import HttpResponse
 from django.contrib import admin
 from .models import Inscripcion,Evento,Modulo,Cuaderno,Intento
-from .programa import UNITS,VERSION,CAMPUS_ORDER
+from .programa import UNITS,VERSION,CAMPUS_ORDER,CAMPUS_TOTAL
 
 def panel(request,pk=None):
     if not settings.MC20 or not request.user.is_superuser:raise PermissionDenied
@@ -36,8 +36,8 @@ def panel(request,pk=None):
         return redirect(request.path)
     q=request.GET
     people=Inscripcion.objects.select_related('usuario').order_by('nombre')
-    books=Cuaderno.objects.filter(avance__version=VERSION).select_related('avance__laboratorio__modulo').order_by('-actualizado')
-    attempts=Intento.objects.filter(avance__version=VERSION).order_by('-fecha')
+    books=Cuaderno.objects.filter(avance__version=VERSION,avance__laboratorio__modulo__codigo__in=CAMPUS_ORDER).select_related('avance__laboratorio__modulo').order_by('-actualizado')
+    attempts=Intento.objects.filter(avance__version=VERSION,avance__laboratorio__modulo__codigo__in=CAMPUS_ORDER).order_by('-fecha')
     if pk:
         people=people.filter(pk=pk)
         books=books.filter(avance__alumno__inscripcion__pk=pk)
@@ -72,12 +72,12 @@ def panel(request,pk=None):
         if q.get('state') and p.estado!=q['state']:continue
         if q.get('support') and not support:continue
         if q.get('active') and not active:continue
-        if q.get('progress') and q['progress']!=('fin' if done==14 else 'curso' if done else 'inicio'):continue
+        if q.get('progress') and q['progress']!=('fin' if done==CAMPUS_TOTAL else 'curso' if done else 'inicio'):continue
         if sum(b.avance.intentos for b in subset)<int(q['min'] if q.get('min') in ['1','2','3','5','10'] else 0):continue
         rows.append(dict(person=p,last=last,current=latest,done=done,books=group,support=support,
             hits=hits,errors=errors,attempts=sum(b.avance.intentos for b in subset),counts=sorted(Counter(x.paso for x in answers).items()),
             answers=answers if pk else [],hints=sum(len(b.pistas) for b in subset)))
     modules={m.codigo:m for m in Modulo.objects.all()}
     return render(request,'filas.html' if 'fragment' in q else 'docencia.html',dict(
-        rows=rows,pk=pk,total=len(people),recent=recent,modules=[modules[c] for c in CAMPUS_ORDER if c in modules],
+        rows=rows,pk=pk,total_steps=CAMPUS_TOTAL,total=len(people),recent=recent,modules=[modules[c] for c in CAMPUS_ORDER if c in modules],
         states=Inscripcion._meta.get_field('estado').choices,event=Evento.objects.get(pk=1)))
