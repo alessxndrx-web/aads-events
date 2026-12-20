@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block body %}
+<section class="wrap narrow"><article class="box">
+{% if manual %}<a href="/control/curso/">Volver al grupo</a><h1>Crear estudiante</h1>
+<p>El alta manual reserva una plaza aunque el registro público esté cerrado. El estudiante deberá cambiar la clave temporal al entrar. Guardá solo los datos autorizados.</p>
+{% else %}<h1>Creá tu contraseña personal</h1><p>Reemplazá la clave temporal antes de entrar al campus.</p>{% endif %}
+<form class="account" method="post">{% csrf_token %}{{form.as_p}}<button class="primary">{% if manual %}Crear cuenta{% else %}Guardar y entrar{% endif %}</button></form>
+</article></section>{% endblock %}

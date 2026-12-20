@@ -44,14 +44,15 @@ def main():
         call_command('migrate',verbosity=0)
         call_command('collectstatic',interactive=False,verbosity=0)
         print('ENSAYO LOCAL. No reutilicés claves reales. Al cerrar se descarta el avance.')
-        alumno=password('estudiante')
-        rector=password('rector')
+        guiado='--guiado' in sys.argv
+        alumno=secrets.token_urlsafe(15) if guiado else password('estudiante')
+        rector=secrets.token_urlsafe(15) if guiado else password('rector')
         while rector==alumno:
             print('Elegí una contraseña distinta.')
-            rector=password('rector')
+            rector=secrets.token_urlsafe(15) if guiado else password('rector')
         alias='estudiante@example.invalid'
         u=User.objects.create_user(alias,alias,alumno)
-        Inscripcion.objects.create(usuario=u,nombre='Ensayo local',correo=alias,verificado=now(),franja='adulto')
+        Inscripcion.objects.create(usuario=u,alias='alumno',carnet='aads-001',nombre='Ensayo local',correo=alias,verificado=now(),franja='adulto')
         a=User.objects.create_superuser('rector','rector@example.invalid',rector)
         seed,_=configurar(a)
         from aula.mc import instalar
@@ -68,14 +69,20 @@ def main():
         print('Desde /control/curso/ habilitá ET y los módulos que quieras ensayar.')
         print('Solo en tu autenticador, añadí una cuenta temporal AADS Local (TOTP 6 dígitos, 30 s):')
         print(seed)
-        input('Pulsá Enter al terminar. No compartás la pantalla. ')
-        if os.name=='nt':
-            os.system('cls')
-        print('Estudiante · http://127.0.0.1:8876/?acceso · estudiante@example.invalid')
-        print('Ventana privada · http://127.0.0.1:8876/rectoria/ · rector')
+        if guiado:
+            print('SOLO ENSAYO LOCAL · No compartás esta consola.')
+            print('Rectoría · Usuario rector · Contraseña temporal',rector)
+            print('Estudiante · Usuario alumno · Carné AADS-001 · Contraseña temporal',alumno)
+            print('Agregá la clave de arriba al autenticador. Esta cuenta se descarta al cerrar la consola.')
+        else:
+            input('Pulsá Enter al terminar. No compartás la pantalla. ')
+            if os.name=='nt':
+                os.system('cls')
+        print('Estudiante · http://127.0.0.1:8877/?acceso · estudiante@example.invalid')
+        print('Ventana privada · http://127.0.0.1:8877/rectoria/ · rector')
         print('Dejá esta ventana abierta. Ctrl+C para terminar.')
         try:
-            serve(get_wsgi_application(),listen='127.0.0.1:8876',threads=4)
+            serve(get_wsgi_application(),listen='127.0.0.1:8877',threads=4)
         finally:
             connection.close()
 

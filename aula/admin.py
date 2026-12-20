@@ -81,10 +81,10 @@ def emitir(modeladmin,request,qs):
 
 @admin.register(Inscripcion)
 class Inscripciones(Fijo):
-    list_display=('nombre','pais','estado','asistencia','fecha')
-    search_fields=('nombre','correo','codigo')
+    list_display=('nombre','alias','carnet','telefono','pais','estado','asistencia','fecha')
+    search_fields=('nombre','correo','codigo','alias','carnet','telefono')
     list_filter=('estado','pais','asistencia')
-    readonly_fields=('usuario','nombre','correo','pais','experiencia','publicidad','condiciones','codigo','fecha','verificado','envio','franja')
+    readonly_fields=('usuario','alias','carnet','telefono','nombre','correo','pais','experiencia','publicidad','condiciones','codigo','fecha','verificado','envio','franja')
     actions=[exportar,emitir]
     def formfield_for_dbfield(self,db_field,request,**kwargs):
         if db_field.name=='asistencia':

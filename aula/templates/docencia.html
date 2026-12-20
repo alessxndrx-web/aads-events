@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load static %}
 {% block extra %}<link rel="stylesheet" href="{% static 'mc.css' %}">{% if not pk %}<script defer src="{% static 'docencia.js' %}"></script>{% endif %}{% endblock %}
-{% block body %}<div class="mc"><div class="strip"><a href="/control/">Control en vivo</a><a href="/control/curso/">Grupo</a><a href="/rectoria/aula/material/">Materiales de estudio</a></div>
+{% block body %}<div class="mc"><div class="strip"><a class="btn primary" href="/control/estudiante/">Crear estudiante</a><a href="/control/">Control en vivo</a><a href="/control/curso/">Grupo</a><a href="/rectoria/aula/material/">Materiales de estudio</a></div>
 <h1>Seguimiento · 2.0</h1>
 {% if not pk %}<details><summary>Módulos · {{event.get_fase_display}}</summary>
 {% for m in modules %}<form method="post" class="tile">{% csrf_token %}<input type="hidden" name="module" value="{{m.codigo}}"><p>{{m.codigo}} · {{m}} · {{m.estado}}</p>
