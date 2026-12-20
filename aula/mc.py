@@ -53,7 +53,10 @@ def campus(request,e,registro):
         from django.db.models import Q
         resources=publicados()
         if code:resources=resources.filter(Q(modulo=None)|Q(modulo__codigo=code))
-        ctx['resources']=resources
+        if 'masterclass' in request.GET and not code:
+            docs=list(resources)
+            ctx['groups']=[(label,[d for d in docs if (d.modulo.codigo if d.modulo else '') in keys])
+                for label,keys in [('Materiales generales',('','ET','D','EV'))]+[('Pilar '+k+' · '+UNITS[k][0],(k,)) for k in ('I','II','III','V','IV')]]
     if code and code in modules and e.fase in ('activo','lectura'):
         m=modules[code]
         title,hours,steps,intro=UNITS[code]
@@ -73,6 +76,8 @@ def campus(request,e,registro):
                 if n==14:
                     ctx['exam']=[(qid,text,[(str(j),opts[k]) for j,k in enumerate(b.orden[qid])],
                                   b.borrador.get(qid,'')) for qid,text,opts,_ in EXAM]
+                ctx['picker']=[(i,ITEMS[i]['titulo'],ITEMS[i]['pregunta']) for i in steps]
+                ctx['tries']=b.avance.intento_set.filter(paso=n).count()
                 item=ITEMS[n]
                 ctx.update(n=n,question=item['pregunta'],evidence=item['evidencia'],
                     hint=item['pista'] if n in b.pistas else '',topic=item['titulo'],
@@ -130,6 +135,7 @@ def guardar(request,code):
         b.revision+=1
         b.save()
         return JsonResponse(dict(rev=b.revision))
+    payload['trace']=data.get('trace','')[:1200]
     b.borrador=payload
     if op=='hint':
         if n not in b.pistas:b.pistas+=[n]
@@ -144,10 +150,10 @@ def guardar(request,code):
         if ok:
             a.paso+=1
             b.borrador={}
-            messages.success(request,ITEMS[n]['explicacion'])
+            messages.success(request,'Respuesta correcta. Avance guardado.')
         else:messages.info(request,'Revisá tu decisión. '+ITEMS[n]['pista'])
         if a.paso==len(steps):b.enviado=now()
         a.save()
     b.revision+=1
     b.save()
-    return JsonResponse(dict(rev=b.revision,hint=ITEMS[n]['pista'] if op=='hint' else ''))
+    return JsonResponse(dict(rev=b.revision,following=op=='send' and ok and not b.enviado,hint=ITEMS[n]['pista'] if op=='hint' else ''))
