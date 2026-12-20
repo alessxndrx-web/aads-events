@@ -3,7 +3,7 @@
 {% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado de participación</h1>Se reconoce la participación de
 <h2>{{c.nombre}}</h2>en la Masterclass virtual
 <h3>Hacking ético en la era de la inteligencia artificial</h3>
-<p>20 de diciembre de 2026 · Alessandro Barrios</p><p>Constancia de asistencia. No acredita competencias ni representa un aval gubernamental o de terceros.</p><hr>
+<p>20 de diciembre de 2026 · 3 horas</p><p>Alessandro Barrios · Instructor y rector</p><p>Constancia de asistencia. No acredita competencias ni representa un aval gubernamental o de terceros.</p><hr>
 <a href="/validar/{{c.verificacion}}/">Verificar · {{c.verificacion}}</a></section><p><button id="print">Imprimir certificado</button></p>
-{% elif c %}{% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado revocado</h1>{% else %}{% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado pendiente</h1>La emisión gratuita requiere revisión de asistencia por rectoría.{% endif %}
+{% elif c %}{% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado revocado</h1>{% else %}{% if staging %}<p>BORRADOR · ENSAYO SIN VALIDEZ</p>{% endif %}<h1>Certificado pendiente</h1>La emisión gratuita requiere dos controles de asistencia y entregar el desafío integrador. Rectoría confirma la participación sin exigir una nota mínima.{% endif %}
 {% endwith %}

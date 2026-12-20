@@ -38,7 +38,20 @@ def exportar(modeladmin,request,qs):
     res=HttpResponse(content_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename=inscripciones.csv'})
     w=csv.writer(res)
     fields=['codigo','nombre','correo','pais','experiencia','estado','fecha','asistencia','publicidad','condiciones']
-    w.writerow(fields+['puntos_sobre_3','laboratorios_completos'])
+    from django.conf import settings
+    from .models import Cuaderno
+    from .programa import VERSION
+    extra=['actividades_sobre_14','desafio','puntos_sobre_6','fecha_evaluacion'] if settings.MC20 else []
+    w.writerow(fields+['puntos_sobre_3','laboratorios_completos']+extra)
+    resumen20={}
+    if settings.MC20:
+        for uid,code,paso,enviado,puntos,review in Cuaderno.objects.filter(
+            avance__alumno_id__in=qs.values('usuario_id'),avance__version=VERSION
+        ).values_list('avance__alumno_id','avance__laboratorio__modulo__codigo','avance__paso','enviado','puntos','valoracion'):
+            stats=resumen20.setdefault(uid,[0,'Sin entrega','',''])
+            stats[0]+=paso
+            if code=='D' and enviado:stats[1]='Revisado' if review else 'Por revisar'
+            if code=='EV' and enviado:stats[2:]=[puntos,enviado.isoformat()]
     resultados=dict(Resultado.objects.values_list('alumno_id','puntos'))
     completos={}
     for avance in Avance.objects.select_related('laboratorio'):
@@ -47,6 +60,7 @@ def exportar(modeladmin,request,qs):
             completos[avance.alumno_id]=completos.get(avance.alumno_id,0)+1
     for uid,*row in qs.values_list('usuario_id',*fields):
         row.extend([resultados.get(uid,''),completos.get(uid,0)])
+        if extra:row.extend(resumen20.get(uid,[0,"Sin entrega","",""]))
         w.writerow([("'" if str(v).lstrip().startswith(('=','+','-','@')) else '')+str(v) for v in row])
     for obj in qs:modeladmin.log_change(request,obj,'Exportación CSV')
     return res
@@ -54,7 +68,14 @@ def exportar(modeladmin,request,qs):
 @admin.action(description='Emitir participación a asistentes confirmados',permissions=['change'])
 def emitir(modeladmin,request,qs):
     if not request.user.is_superuser:raise PermissionDenied
-    for r in qs.filter(asistencia=True,estado='Confirmada'):
+    from django.conf import settings
+    eligible=qs.filter(asistencia=True,estado='Confirmada')
+    if settings.MC20:
+        from .models import Cuaderno
+        from .programa import VERSION
+        entregas=Cuaderno.objects.filter(avance__version=VERSION,avance__laboratorio__modulo__codigo='D',enviado__isnull=False)
+        eligible=eligible.filter(usuario_id__in=entregas.values('avance__alumno_id'))
+    for r in eligible:
         c,nuevo=Certificado.objects.get_or_create(registro=r,defaults=dict(nombre=r.nombre))
         if nuevo:modeladmin.log_change(request,r,'Participación emitida '+str(c.pk))
 
@@ -65,6 +86,10 @@ class Inscripciones(Fijo):
     list_filter=('estado','pais','asistencia')
     readonly_fields=('usuario','nombre','correo','pais','experiencia','publicidad','condiciones','codigo','fecha','verificado','envio','franja')
     actions=[exportar,emitir]
+    def formfield_for_dbfield(self,db_field,request,**kwargs):
+        if db_field.name=='asistencia':
+            kwargs['help_text']='MC 2.0 · Marcá solo cuando hayas comprobado los dos controles de asistencia.'
+        return super().formfield_for_dbfield(db_field,request,**kwargs)
     def get_readonly_fields(self,request,obj=None):
         fields=super().get_readonly_fields(request,obj)
         return fields+('estado',) if obj and not obj.verificado else fields

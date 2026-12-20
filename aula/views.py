@@ -48,11 +48,13 @@ class Alta(forms.ModelForm):
         return value
     @transaction.atomic
     def registrar(self,request):
-        if settings.MAIL_CLOSED or not Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first():
+        evento=Evento.objects.select_for_update().filter(pk=1,abierto=True,fase__in=["activo","preparacion"]).first()
+        if settings.MAIL_CLOSED or not evento:
             raise IntegrityError("Registro cerrado")
         # Todas las altas toman primero el bloqueo del único evento.
         # Reservar incluso suspendidas y canceladas evita exceder al reactivar.
-        if Inscripcion.objects.count()>=settings.ADMISSION_LIMIT:
+        limite=settings.ADMISSION_LIMIT if evento.cupo is None else min(evento.cupo,settings.ADMISSION_LIMIT)
+        if Inscripcion.objects.count()>=limite:
             raise SinCupo
         obj=self.save(commit=False)
         obj.usuario=User(username=obj.correo,email=obj.correo)
