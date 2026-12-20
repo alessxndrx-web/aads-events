@@ -48,6 +48,34 @@ class Campus(TestCase):
         cert.save()
         self.assertContains(self.client.get(path),'Revocado')
 
+    def test_manual(self):
+        import secrets
+        from django.test import Client
+        staff=self.teacher()
+        path='/control/estudiante/'
+        self.assertEqual(self.client.get(path).status_code,403)
+        self.assertContains(staff.get(path),'Crear estudiante')
+        pw=secrets.token_urlsafe(18)
+        data=dict(nombre='Prueba',correo='otro@example.invalid',alias='Alumno01',carnet='AADS-003',telefono='+505 12345678',pais='NI',franja='adulto',experiencia='Inicial',edad='on',acepto='on',clave=pw,repetir=pw)
+        Evento.objects.update(abierto=False)
+        self.assertEqual(staff.post(path,data).status_code,302)
+        account=Inscripcion.objects.get(alias='alumno01')
+        self.assertTrue(account.temporal)
+        c=Client()
+        self.assertEqual(c.post('/',dict(username='AADS-003',password=pw)).status_code,302)
+        self.assertEqual(c.get('/').url,'/renovar/')
+        self.assertEqual(c.get('/material/1/').url,'/renovar/')
+        new=secrets.token_urlsafe()
+        self.assertEqual(c.post('/renovar/',dict(new_password1=new,new_password2=new)).status_code,302)
+        self.assertContains(c.get('/'),'Recorrido')
+        for identity in ['alumno01','AADS-003','otro@example.invalid']:
+            c.logout()
+            self.assertEqual(c.post('/',dict(username=identity,password=new)).status_code,302)
+            self.assertEqual(c.get('/control/curso/').status_code,403)
+        data.update(alias='AADS-003',carnet='AADS-111',correo='otra@example.invalid')
+        self.assertContains(staff.post(path,data),'en uso')
+        self.assertFalse(User.objects.filter(username=data['correo']).exists())
+
     def test_reanudar(self):
         self.assertContains(self.client.get('/?m=I'),'E-01')
         book=Cuaderno.objects.get()

@@ -33,6 +33,10 @@ class Avance(models.Model):
 
 import uuid
 class Inscripcion(models.Model):
+    alias=models.CharField('nombre de usuario',max_length=40,null=True,blank=True,unique=True)
+    carnet=models.CharField('carné',max_length=40,null=True,blank=True,unique=True)
+    telefono=models.CharField('número de teléfono',max_length=24,blank=True,db_default='')
+    temporal=models.BooleanField(default=False,editable=False,db_default=False)
     usuario=models.OneToOneField(User,on_delete=models.PROTECT)
     codigo=models.UUIDField(default=uuid.uuid4,unique=True,editable=False)
     nombre=models.CharField(max_length=120)

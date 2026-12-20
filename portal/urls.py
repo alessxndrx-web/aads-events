@@ -27,3 +27,6 @@ urlpatterns += [path('material/<int:pk>/',descargar),path('control/pdf/<int:pk>/
 
 from aula.docencia import panel
 urlpatterns += [path('control/curso/',admin.site.admin_view(panel)),path('control/curso/<int:pk>/',admin.site.admin_view(panel))]
+
+from aula.views import alta_manual,renovar
+urlpatterns += [path('control/estudiante/',admin.site.admin_view(alta_manual)),path('renovar/',renovar)]

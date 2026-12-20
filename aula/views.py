@@ -24,6 +24,23 @@ class SinCupo(Exception):
 
 
 class Alta(forms.ModelForm):
+    alias=forms.RegexField(r'^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,39}$',required=False,label='Nombre de usuario',help_text='Opcional. De 3 a 40 letras, números, puntos, guiones o guiones bajos.')
+    carnet=forms.RegexField(r'^[a-zA-Z0-9][a-zA-Z0-9-]{2,39}$',required=False,label='Carné AADS',help_text='Opcional. Usá tu código AADS, nunca tu cédula.')
+    telefono=forms.RegexField(r'^\+?[0-9][0-9 ()-]{5,21}[0-9]$',required=False,label='Número de teléfono (opcional)')
+
+    def clean_alias(self):return self.cleaned_data['alias'].lower() or None
+    def clean_carnet(self):return self.cleaned_data['carnet'].lower() or None
+
+    def libres(self):
+        ids=[x for x in (self.cleaned_data.get('alias'),self.cleaned_data.get('carnet')) if x]
+        from django.db.models import Q
+        return len(set(ids))==len(ids) and not Inscripcion.objects.filter(Q(alias__in=ids)|Q(carnet__in=ids)).exists()
+
+    def clean(self):
+        values=super().clean()
+        if not self.libres():raise forms.ValidationError('El usuario o el carné ya está en uso. Si tenés cuenta, iniciá sesión.')
+        return values
+
     franja=forms.ChoiceField(label='Edad',choices=[('','Seleccioná'),('adulto','18 años o más'),('menor','13 a 17 años')])
     def clean_franja(self):
         if self.cleaned_data['franja']!='adulto':
@@ -34,7 +51,7 @@ class Alta(forms.ModelForm):
     acepto=forms.BooleanField(label='Acepto las condiciones de participación y privacidad MC-2026-v1.')
     class Meta:
         model=Inscripcion
-        fields=['nombre','correo','pais','experiencia','franja','publicidad']
+        fields=['nombre','alias','correo','carnet','telefono','pais','experiencia','franja','publicidad']
         labels={'nombre':'Nombre completo','publicidad':'Quiero recibir información de futuros cursos (opcional)'}
     def clean_correo(self):
         value=self.cleaned_data['correo'].lower()
@@ -56,6 +73,7 @@ class Alta(forms.ModelForm):
         limite=settings.ADMISSION_LIMIT if evento.cupo is None else min(evento.cupo,settings.ADMISSION_LIMIT)
         if Inscripcion.objects.count()>=limite:
             raise SinCupo
+        if not self.libres():raise IntegrityError('Identificador ocupado')
         obj=self.save(commit=False)
         obj.usuario=User(username=obj.correo,email=obj.correo)
         obj.usuario.set_unusable_password()
@@ -67,8 +85,13 @@ class Alta(forms.ModelForm):
         return enviar(request,obj,dispatch=False)
 
 class Acceso(AuthenticationForm):
-    username=forms.EmailField(label='Correo electrónico')
-    def clean_username(self): return self.cleaned_data['username'].lower()
+    username=forms.CharField(label='Usuario, correo o carné',max_length=150)
+    def clean_username(self):
+        value=self.cleaned_data['username'].lower()
+        if '@' in value:return value
+        from django.db.models import Q
+        return Inscripcion.objects.filter(Q(alias=value)|Q(carnet=value)).values_list('usuario__username',flat=True).first() or value
+
 
 def disponibilidad(e):
     if settings.MAIL_CLOSED:
@@ -217,3 +240,74 @@ def examen(request):
 def verificar(request,codigo):
     c=get_object_or_404(Certificado,verificacion=codigo)
     return render(request,'validar.html',{'certificado':c})
+
+
+from django.contrib.auth.forms import SetPasswordForm
+from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
+from django.views.decorators.debug import sensitive_post_parameters
+from django.core.exceptions import PermissionDenied
+
+class Manual(Alta):
+    clave=forms.CharField(label='Contraseña temporal',min_length=12,max_length=128,widget=forms.PasswordInput(attrs={'autocomplete':'new-password'}))
+    repetir=forms.CharField(label='Repetir contraseña',widget=forms.PasswordInput(attrs={'autocomplete':'new-password'}))
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.fields['alias'].required=True
+        self.fields['carnet'].required=True
+        self.fields['edad'].label='Comprobé que la persona tiene al menos 18 años.'
+        self.fields['acepto'].label='Verifiqué su correo e identidad y cuento con su aceptación de las condiciones y privacidad.'
+        self.fields.pop('publicidad')
+    def clean(self):
+        values=super().clean()
+        if values.get('clave')!=values.get('repetir'):self.add_error('repetir','Las contraseñas no coinciden.')
+        if values.get('clave'):validate_password(values['clave'],User(username=values.get('alias',''),email=values.get('correo','')))
+        return values
+
+@sensitive_post_parameters()
+def alta_manual(request):
+    if not request.user.is_superuser:raise PermissionDenied
+    form=Manual(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        obj=form.save(commit=False)
+        user=User(username=obj.correo,email=obj.correo)
+        user.set_password(form.cleaned_data['clave'])
+        try:
+            with transaction.atomic():
+                e=Evento.objects.select_for_update().get(pk=1)
+                cap=min(e.cupo,settings.ADMISSION_LIMIT) if e.cupo is not None else settings.ADMISSION_LIMIT
+                if e.fase not in ('preparacion','activo') or Inscripcion.objects.count()>=cap:
+                    raise SinCupo
+                if not form.libres():raise IntegrityError
+                user.save()
+                obj.usuario=user
+                obj.estado='Confirmada'
+                obj.temporal=True
+                obj.verificado=now()
+                obj.envio='Alta manual'
+                obj.save()
+                from django.contrib import admin
+                admin.site._registry[Inscripcion].log_addition(request,obj,'Alta manual con cambio obligatorio de clave')
+        except SinCupo:form.add_error(None,'Sin cupo o evento finalizado.')
+        except IntegrityError:form.add_error(None,'Usuario, correo o carné ocupado.')
+        else:
+            messages.success(request,'Cuenta creada. Entregá la clave temporal por un canal privado. No se envió correo.')
+            return redirect('/rectoria/aula/inscripcion/')
+    return render(request,'credenciales.html',dict(form=form,manual=True))
+
+@sensitive_post_parameters()
+def renovar(request):
+    ins=getattr(request,'_inscripcion',None)
+    if not ins or not ins.temporal:return redirect('/')
+    form=SetPasswordForm(request.user,request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        if request.user.check_password(form.cleaned_data['new_password1']):
+            form.add_error('new_password1','Elegí una contraseña diferente de la temporal.')
+        else:
+            with transaction.atomic():
+                if not Inscripcion.objects.filter(pk=ins.pk,temporal=True,estado='Confirmada').update(temporal=False):
+                    return HttpResponse(status=409)
+                user=form.save()
+            update_session_auth_hash(request,user)
+            return redirect('/')
+    return render(request,'credenciales.html',dict(form=form))
