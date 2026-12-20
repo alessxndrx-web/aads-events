@@ -13,11 +13,15 @@ from .seguridad import limpiar_limites
 @unittest.skipUnless(connection.vendor == 'postgresql', 'Requiere roles PostgreSQL')
 @override_settings(ALLOWED_HOSTS=['testserver'])
 class Runtime(TestCase):
-    def restrict(self):
+    def restrict(self, mc20=False):
         # El rol temporal y los permisos desaparecen al revertir el TestCase.
         role='qa_runtime_'+secrets.token_hex(6)
         sql=(Path(__file__).resolve().parents[1]/'ops/seal.sql').read_text()
         grants=sql[sql.index('GRANT USAGE ON SCHEMA'):sql.index('CREATE TABLE public.aads_release')]
+        if mc20:
+            # Reproducir también las autorizaciones académicas ya definidas para MC20.
+            mc_sql=(Path(__file__).resolve().parents[1]/'ops/mc20.sql').read_text()
+            grants+='\n'+'\n'.join(line for line in mc_sql.splitlines() if line.startswith('GRANT '))
         with connection.cursor() as cur:
             cur.execute('CREATE ROLE '+role+' NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE')
             cur.execute(grants.replace('aads_runtime',role))
@@ -37,6 +41,13 @@ class Runtime(TestCase):
         self.restrict()
         tests.Control.setUp(self)
         tests.Control.test_recuperacion(self)
+
+    @override_settings(MC20=True)
+    def test_renovacion_provisional_con_rol_restringido(self):
+        from .test_mc import Campus
+        Campus.setUp(self)
+        self.restrict(mc20=True)
+        Campus.test_preingreso_sin_correo(self)
 
     def test_staff_and_cleanup(self):
         staff=User.objects.create_superuser('qa',password=secrets.token_hex())

@@ -317,7 +317,9 @@ def renovar(request):
                     values.update(franja='adulto',condiciones='MC-2026-v1')
                 if not Inscripcion.objects.filter(pk=ins.pk,temporal=True,estado='Confirmada').update(**values):
                     return HttpResponse(status=409)
-                user=form.save()
+                # El rol de ejecución solo puede modificar campos de credenciales.
+                user=form.save(commit=False)
+                user.save(update_fields=['password'])
             update_session_auth_hash(request,user)
             return redirect('/')
     return render(request,'credenciales.html',dict(form=form,provisional=provisional))
