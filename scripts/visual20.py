@@ -60,7 +60,7 @@ with sync_playwright() as pw:
  def go(route,status=200):
   r=p.goto(url+route);assert r.status==status,(route,r.status)
  go('/?acceso');p.fill('[name=username]',u.username);p.fill('[name=password]',pw1);p.click('.account button')
- p.wait_for_selector('.campusnav')
+ p.wait_for_selector('.railLab')
 
  for code in ['ET','I','II','III','V','IV','D','EV']:
   go('/?m='+code)
@@ -70,7 +70,8 @@ with sync_playwright() as pw:
    snap(code,w,True)
   print(code,issues[-2:],flush=True)
  go('/?m=I')
- p.click('[data-note]')
+ p.fill('#command input','cat arquitectura.txt');p.press('#command input','Enter')
+ p.wait_for_selector('output:has-text("Borrador guardado")')
  p.context.set_offline(True)
  p.fill('#work textarea','Evidencia de ensayo')
  p.wait_for_selector('output:has-text("Sin confirmación")')
@@ -80,12 +81,6 @@ with sync_playwright() as pw:
  p.wait_for_selector('output:has-text("Borrador guardado")')
  p.reload()
  assert p.input_value('#work textarea')=='Evidencia de ensayo'
- p.click('#tip')
- p.wait_for_selector('#hint:not(:empty)')
- p.locator('#work input[type=radio]').first.check()
- p.click('#work button[type=submit]')
- p.wait_for_function("document.querySelector('#nextTask:not([hidden])') || !document.querySelector('#work textarea')?.value || document.querySelector('.notice')?.textContent.includes('Revisá')")
- print('issues',issues)
  b.close()
 server.close()
 assert not issues

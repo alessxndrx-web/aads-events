@@ -1,3 +1,4 @@
+from .terminal import files, inspected
 from random import SystemRandom
 from django.conf import settings
 from django.contrib import messages
@@ -78,6 +79,7 @@ def campus(request,e,registro):
                                   b.borrador.get(qid,'')) for qid,text,opts,_ in EXAM]
                 ctx['picker']=[(i,ITEMS[i]['titulo'],ITEMS[i]['pregunta']) for i in steps]
                 ctx['tries']=b.avance.intento_set.filter(paso=n).count()
+                if 2<=n<=12:ctx.update(disk=files(n),practice=True)
                 item=ITEMS[n]
                 ctx.update(n=n,question=item['pregunta'],evidence=item['evidencia'],
                     hint=item['pista'] if n in b.pistas else '',topic=item['titulo'],
@@ -111,7 +113,7 @@ def guardar(request,code):
         return error('Hay una versión más reciente. Recargá para consultarla.',409)
     n=steps[a.paso]
     op=data.get('op')
-    if op not in ('draft','hint','send'):return error('Acción desconocida')
+    if op not in ('draft','send'):return error('Acción desconocida')
     payload={'choice':data.get('choice',''),'reason':data.get('reason','').strip()}
     if len(payload['reason'])>500:return error('Máximo 500 caracteres')
     if n>=13:
@@ -137,8 +139,8 @@ def guardar(request,code):
         return JsonResponse(dict(rev=b.revision))
     payload['trace']=data.get('trace','')[:1200]
     b.borrador=payload
-    if op=='hint':
-        if n not in b.pistas:b.pistas+=[n]
+    if op=='send' and 2<=n<=12 and not inspected(n,payload['trace']):
+        return error('Falta consultar la evidencia del ejercicio en la terminal.')
     if op=='send':
         order=b.orden[str(n)]
         if payload['choice'] not in map(str,range(len(order))) or not payload['reason']:
@@ -151,9 +153,9 @@ def guardar(request,code):
             a.paso+=1
             b.borrador={}
             messages.success(request,'Respuesta correcta. Avance guardado.')
-        else:messages.info(request,'Revisá tu decisión. '+ITEMS[n]['pista'])
+        else:messages.info(request,'Respuesta incorrecta.')
         if a.paso==len(steps):b.enviado=now()
         a.save()
     b.revision+=1
     b.save()
-    return JsonResponse(dict(rev=b.revision,following=op=='send' and ok and not b.enviado,hint=ITEMS[n]['pista'] if op=='hint' else ''))
+    return JsonResponse(dict(rev=b.revision,following=op=='send' and ok and not b.enviado))

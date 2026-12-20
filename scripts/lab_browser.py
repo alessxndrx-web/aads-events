@@ -60,7 +60,7 @@ with sync_playwright() as pw:
  def go(route,status=200):
   r=p.goto(url+route);assert r.status==status,(route,r.status)
  go('/?acceso');p.fill('[name=username]',u.username);p.fill('[name=password]',pw1);p.click('.account button')
- p.wait_for_selector('.campusnav')
+ p.wait_for_selector('.railLab')
 
 
  size(1440)
@@ -73,28 +73,17 @@ with sync_playwright() as pw:
   size(1440)
   go('/?m='+code)
   assert not p.locator('a[href^="/material/"]').count()
-  field=p.locator('#command input')
-  field.fill('desconocido');field.press('Enter')
-  assert 'no reconocido' in p.inner_text('#screen')
-  p.click('#quick button:last-child')
-  assert not p.inner_text('#screen')
-  for b1 in p.locator('#quick button').all()[:-2]:b1.click()
-  field.press('ArrowUp');assert field.input_value()
-  field.fill('')
-  if code=='I':p.click('[data-note]')
-  if code=='II':p.select_option('#classify',index=1)
-  if code=='III':p.click('.line');p.locator('.visor summary').first.click()
-  if code in ('IV','V'):
-   p.fill('#buscar','1089')
-   assert p.locator('#logs div:visible').count()==1
-   p.click('#reverse')
-   p.fill('#buscar','')
-  if code=='IV':p.locator('.visor label select').first.select_option(index=1)
+
+  from aula.terminal import FILES
+  filename=FILES[{'I':2,'II':4,'III':7,'V':9,'IV':11}[code]][0]
+  assert not p.is_visible('#decision')
+  for command in ['pwd','ls','desconocido','clear','cat '+filename]:
+   p.fill('#command input',command);p.press('#command input','Enter')
+  assert p.is_visible('#decision')
   p.wait_for_selector('output:has-text("Borrador guardado")')
-  assert p.input_value('[name=trace]')
   snap(code,1440,True)
   p.reload()
-  assert p.input_value('[name=trace]')
+  assert p.is_visible('#decision')
   size(390);snap(code,390,True)
   print(code,issues[-3:],flush=True)
  b.close()

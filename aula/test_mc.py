@@ -77,10 +77,11 @@ class Campus(TestCase):
         self.assertFalse(User.objects.filter(username=data['correo']).exists())
 
     def test_reanudar(self):
-        self.assertContains(self.client.get('/?m=I'),'E-01')
+        self.assertContains(self.client.get('/?m=I'),'arquitectura.txt')
         book=Cuaderno.objects.get()
         path='/progreso/I/'
-        data=dict(rev=0,op='draft',reason='Privacidad',choice=book.orden['2'].index(ITEMS[2]['key']))
+        data=dict(rev=0,op='draft',reason='Privacidad',trace='cat arquitectura.txt',choice=book.orden['2'].index(ITEMS[2]['key']))
+        self.assertEqual(self.client.post(path,dict(data,op='send',trace='ls')).status_code,400)
         self.assertEqual(self.client.post(path,data).status_code,200)
         self.assertContains(self.client.get('/?m=I'),'Privacidad')
         self.assertFalse(Intento.objects.exists())
@@ -162,7 +163,8 @@ class Campus(TestCase):
                 url='/progreso/'+code+'/'
                 data=dict(op='send',rev=b.revision)
                 if n<13:
-                    data.update(choice=b.orden[str(n)].index(ITEMS[n]['key']),reason='Justificación de ensayo')
+                    from .terminal import FILES
+                    data.update(trace='cat '+FILES[n][0] if n>1 else '',choice=b.orden[str(n)].index(ITEMS[n]['key']),reason='Justificación de ensayo')
                     self.assertNotContains(page,ITEMS[n]['explicacion'])
                 else:
                     self.assertEqual(self.client.post(url,data).status_code,400)
@@ -209,7 +211,7 @@ class Concurrencia(TransactionTestCase):
             c=Client()
             c.force_login(u)
             b=c.get('/?m=II').context['book']
-            payload=dict(op='send',rev=0,choice=b.orden['4'].index(ITEMS[4]['key']),reason=u.username)
+            payload=dict(op='send',rev=0,trace='cat casos.log',choice=b.orden['4'].index(ITEMS[4]['key']),reason=u.username)
             for _ in range(2):
                 clone=Client()
                 clone.cookies=c.cookies.copy()

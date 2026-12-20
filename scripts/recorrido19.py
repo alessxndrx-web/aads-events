@@ -88,7 +88,7 @@ with sync_playwright() as pw:
  dbpool=ThreadPoolExecutor(1)
  student=dbpool.submit(User.objects.get,username='ensayo@example.invalid').result()
  def login():
-  go('/?acceso');p.fill('[name=username]',student.username);p.fill('[name=password]',pw1);p.click('.account button');p.wait_for_selector('.campusnav')
+  go('/?acceso');p.fill('[name=username]',student.username);p.fill('[name=password]',pw1);p.click('.account button');p.wait_for_selector('.railLab')
  login()
  go('/?masterclass')
  with p.expect_download() as download:p.click('a[href="/material/'+str(doc.pk)+'/"]')
@@ -98,6 +98,10 @@ with sync_playwright() as pw:
   go('/?m='+code)
   for n in steps:
    book=dbpool.submit(Cuaderno.objects.get,avance__alumno=student,avance__laboratorio__modulo__codigo=code).result()
+   if 1<n<=12:
+    from aula.terminal import FILES
+    for cmd in ('ls','cat '+FILES[n][0]):
+     p.fill('#command input',cmd);p.press('#command input','Enter')
    if n<=12:
     p.fill('#work textarea','Ensayo personal')
     if n==1:
@@ -105,7 +109,8 @@ with sync_playwright() as pw:
      p.click('form[action="/salir/"] button')
      login();go('/?m=ET')
      assert p.input_value('#work textarea')=='Ensayo personal'
-    p.check('[name=choice][value="'+str(book.orden[str(n)].index(ITEMS[n]['key']))+'"]')
+    if n>1:p.fill('[name=choice]',str(1+book.orden[str(n)].index(ITEMS[n]['key'])))
+    else:p.check('[name=choice][value="'+str(book.orden[str(n)].index(ITEMS[n]['key']))+'"]')
    elif n==13:
     for field in p.locator('#work textarea').all():field.fill('Prueba')
    else:
