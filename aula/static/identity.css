@@ -29,3 +29,8 @@
 #auditLab #auditBody{padding:18px;min-height:180px;color:#252329;overflow-wrap:anywhere}#auditLab #auditBody :is(h2,p,small,pre){color:#252329}#auditLab #auditBody input{display:block;width:100%;background:white;color:#161a22;border:1px solid #687589;border-radius:6px;margin:8px 0;padding:9px}
 #auditLab #auditBody pre{font:12px/1.5 Consolas,monospace}#auditScreen{background:#0b0e14;border:1px solid #4a566a;border-radius:8px;min-height:160px;max-height:330px;overflow:auto;font:12px/1.5 Consolas,monospace;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 #auditLab #auditCommand{margin:8px 0}#auditLab #auditCommand input{min-width:0}#auditLab .auditActions{margin-top:10px}
+
+#auditLab .auditMission{border:1px solid #536078;border-radius:10px;padding:12px;margin:14px 0;background:#242b38;color:#e3ebf8}
+#auditLab .auditMission>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}#auditCount{font:12px Consolas,monospace;color:#9fdec8}
+#auditChecklist{padding:0;margin:12px 0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:5px}
+#auditChecklist li{color:#d4deea;font-size:12px;padding:6px;border:1px solid #485569;border-radius:5px}#auditChecklist li.verified{color:#a5f0d4;background:#173a34;border-color:#347c6a}#auditLab .auditMission p{font-size:11px;color:#c1ccda;margin:4px 0}

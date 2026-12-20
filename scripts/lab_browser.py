@@ -81,15 +81,27 @@ with sync_playwright() as pw:
   assert expected in p.locator('#auditScreen').inner_text()
  host='http://portal.aads.test'
  audit('curl.exe -i '+host+'/api/constancias/501','401 Unauthorized')
+ audit('curl.exe -i '+host+'/robots.txt','/legacy/diagnostico')
+ audit('curl.exe -i '+host+'/legacy/diagnostico','AADS{CONFIG_FICTICIA_20}')
+ badlogin='curl.exe -i -X POST '+host+'/login -d "usuario=alumno&clave=incorrecta'
+ audit(badlogin+'"','401 Unauthorized')
+ audit(badlogin+'&modo=demo"','Set-Cookie: sesion=demo-alumno')
  audit('curl.exe -i -X POST '+host+'/login -d "usuario=alumno&clave=demo"','Set-Cookie: sesion=demo-alumno')
  prefix='curl.exe -i -b "sesion=demo-alumno" '+host
  audit(prefix+'/api/constancias/501','EST-305')
  audit(prefix+'/api/constancias/502','EST-418')
  audit(prefix+'/api/constancias/999','500 Internal Server Error')
+ audit('curl.exe -I '+host+'/','Content-Type')
  audit('curl.exe -i https://example.invalid/','fuera del alcance')
  p.click('#auditFix')
+ audit(badlogin+'&modo=demo"','401 Unauthorized')
+ audit('curl.exe -i '+host+'/legacy/diagnostico','404 Not Found')
+ audit('curl.exe -i -X POST '+host+'/login -d "usuario=alumno&clave=demo"','Set-Cookie: sesion=demo-alumno')
+ audit(prefix+'/api/constancias/501','EST-305')
  audit(prefix+'/api/constancias/502','403 Forbidden')
  audit(prefix+'/api/constancias/999','404 Not Found')
+ audit('curl.exe -I '+host+'/','X-Content-Type-Options: nosniff')
+ assert p.locator('#auditCount').inner_text()=='6/6 comprobaciones'
  p.wait_for_selector('output:has-text("Borrador guardado")')
  p.reload()
  assert 'Versión corregida' in p.locator('#auditVersion').inner_text()
