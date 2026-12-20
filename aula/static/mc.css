@@ -9,3 +9,14 @@
 .mc .line,.mc textarea,.mc progress{width:100%}.mc textarea{min-height:90px}.mc progress{accent-color:var(--red)}
 .mc input[type=radio]{display:inline-block;width:auto;margin-right:10px}.mc select,.mc button{max-width:100%;white-space:normal}.mc output{display:block;padding:10px;color:var(--red)}
 @media(max-width:760px){.study{display:flex;flex-direction:column-reverse;gap:0}.study>*{width:100%}.mc aside a{padding:8px}.mc h1{font-size:1.8rem}}
+
+
+.mc{max-width:1600px}.cards,.desk{display:grid;gap:16px}.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));margin-bottom:24px}.cards article{display:flex;flex-direction:column;border-top:4px solid var(--red)}.cards h2{font-size:1.45rem;flex:1}.cards .btn{align-self:start}
+.mc .compact{font-size:1.7rem}.desk{grid-template-columns:23fr 42fr 35fr;align-items:start}.desk.solo{grid-template-columns:1fr 2fr}.desk details,.desk fieldset,.desk .visor{margin:0 0 10px;padding:14px}.desk label{padding:9px}.desk h3{font-size:1.12rem}.desk summary{cursor:pointer;font-weight:650}.desk summary+*{margin-top:10px}
+.console{margin-top:15px;background:#191c26;border-radius:12px;padding:16px;color:#e4eaf4;font:13px/1.6 'JetBrains Mono',monospace}.console header{color:#99dfce;margin-bottom:10px}.console pre{white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;height:132px}.console form{display:flex;align-items:center;gap:5px}.console input,.console button{font:inherit;background:#292f40;color:#fff;border:1px solid #545d74;padding:6px;border-radius:6px}.console button{margin:2px;min-height:34px}.console input{flex:1}.console button:hover{background:#48516b}
+@media(max-width:980px){.desk,.desk.solo{display:block}.desk>*{margin-bottom:14px}.mc .compact{font-size:1.4rem}.desk .visor{padding:11px}.console{padding:10px}.console pre{height:104px}}
+
+
+@media(min-width:981px){.student .campusnav{position:static;flex-direction:row;width:auto;border:0;align-items:center;justify-content:center}}
+@media(max-width:980px){.student .campusnav{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;flex-direction:row;background:var(--surface);justify-content:space-evenly;gap:0;z-index:10}.student .campusnav a{font-size:clamp(.68rem,3vw,.9rem);padding:14px 2px}.mc{padding-bottom:105px}.desk>*{scroll-margin-top:75px}.desk .mobileTabs{display:flex;gap:14px;position:sticky;top:0;background:var(--paper);padding:12px 0;z-index:3}}
+@media(min-width:981px){.mobileTabs{display:none}}

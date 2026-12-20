@@ -49,6 +49,8 @@ def panel(request,pk=None):
     by_book=defaultdict(list)
     for b in books:
         b.code=b.avance.laboratorio.modulo.codigo
+        steps=UNITS[b.code][2]
+        b.step=steps[b.avance.paso] if b.avance.paso<len(steps) else None
         by_user[b.avance.alumno_id].append(b)
     for x in attempts:by_book[x.avance_id].append(x)
     rows=[]

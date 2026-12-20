@@ -90,6 +90,7 @@ with sync_playwright() as pw:
  def login():
   go('/?acceso');p.fill('[name=username]',student.username);p.fill('[name=password]',pw1);p.click('.account button');p.wait_for_selector('.campusnav')
  login()
+ go('/?masterclass')
  with p.expect_download() as download:p.click('a[href="/material/'+str(doc.pk)+'/"]')
  assert download.value.path().read_bytes()==raw
  print('OK alta, correo local, login y descarga',flush=True)
@@ -109,7 +110,11 @@ with sync_playwright() as pw:
     for field in p.locator('#work textarea').all():field.fill('Prueba')
    else:
     for key,_,_,answer in EXAM:p.check('[name="'+key+'"][value="'+str(book.orden[key].index(answer))+'"]')
-   with p.expect_navigation():p.click('#work button[type=submit]')
+   if n!=steps[-1]:
+    p.click('#work button[type=submit]')
+    p.click('#nextTask')
+   else:
+    with p.expect_navigation():p.click('#work button[type=submit]')
   print('OK',code,flush=True)
  assert '6/6' in p.inner_text('body')
  go('/?certificado');assert 'pendiente' in p.inner_text('body')

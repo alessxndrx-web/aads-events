@@ -25,7 +25,15 @@ if(form){
         if(version===serial)dirty=false;
         if(result.hint)document.querySelector('#hint').textContent=result.hint;
         out.textContent='Borrador guardado';
-        if(op==='send'){conflict=true;dirty=false;location.reload();}
+        if(op==='send'){
+          conflict=true;dirty=false;
+          if(result.following){
+            form.querySelectorAll('input,textarea').forEach(el=>el.disabled=true);
+            out.textContent='Respuesta correcta · avance guardado';
+            document.querySelector('#nextTask').hidden=false;
+            document.querySelector('#nextTask').focus();
+          }else location.reload();
+        }
       }catch{
         out.textContent='Sin confirmación. Conservá esta pestaña. Reintentaremos guardar el borrador.';
         if(!conflict && dirty)timer=setTimeout(()=>save('draft'),7000);
