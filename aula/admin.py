@@ -92,7 +92,7 @@ class Inscripciones(Fijo):
         return super().formfield_for_dbfield(db_field,request,**kwargs)
     def get_readonly_fields(self,request,obj=None):
         fields=super().get_readonly_fields(request,obj)
-        return fields+('estado',) if obj and not obj.verificado else fields
+        return fields+('estado',) if obj and obj.correo is not None and not obj.verificado else fields
     def save_model(self,request,obj,form,change):
         super().save_model(request,obj,form,change)
         if obj.estado!='Confirmada':

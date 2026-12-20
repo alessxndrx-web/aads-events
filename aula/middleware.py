@@ -165,7 +165,7 @@ class Control:
             if not inscripcion:
                 logout(r)
                 return HttpResponse('Cuenta sin inscripción activa.',status=403)
-            if inscripcion.temporal and r.path not in ('/renovar/','/salir/') and not r.path.startswith('/static/'):
+            if (inscripcion.temporal or (inscripcion.correo is None and (inscripcion.franja!='adulto' or inscripcion.condiciones!='MC-2026-v1'))) and r.path not in ('/renovar/','/salir/') and not r.path.startswith('/static/'):
                 return redirect('/renovar/')
             r._inscripcion=inscripcion
         if r.path.startswith(('/rectoria/','/control/')) and r.user.is_authenticated and not r.user.is_staff:
