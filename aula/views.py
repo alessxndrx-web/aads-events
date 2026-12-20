@@ -24,6 +24,7 @@ class SinCupo(Exception):
 
 
 class Alta(forms.ModelForm):
+    correo=forms.EmailField(required=True,label='Correo electrónico')
     alias=forms.RegexField(r'^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,39}$',required=False,label='Nombre de usuario',help_text='Opcional. De 3 a 40 letras, números, puntos, guiones o guiones bajos.')
     carnet=forms.RegexField(r'^[a-zA-Z0-9][a-zA-Z0-9-]{2,39}$',required=False,label='Carné AADS',help_text='Opcional. Usá tu código AADS, nunca tu cédula.')
     telefono=forms.RegexField(r'^\+?[0-9][0-9 ()-]{5,21}[0-9]$',required=False,label='Número de teléfono (opcional)')
@@ -295,19 +296,28 @@ def alta_manual(request):
             return redirect('/rectoria/aula/inscripcion/')
     return render(request,'credenciales.html',dict(form=form,manual=True))
 
+class RenovarProvisional(SetPasswordForm):
+    edad=forms.BooleanField(label='Confirmo que tengo al menos 18 años.')
+    acepto=forms.BooleanField(label='Acepto las condiciones de participación y privacidad MC-2026-v1.')
+
+
 @sensitive_post_parameters()
 def renovar(request):
     ins=getattr(request,'_inscripcion',None)
     if not ins or not ins.temporal:return redirect('/')
-    form=SetPasswordForm(request.user,request.POST or None)
+    provisional=ins.correo is None
+    form=(RenovarProvisional if provisional else SetPasswordForm)(request.user,request.POST or None)
     if request.method=='POST' and form.is_valid():
         if request.user.check_password(form.cleaned_data['new_password1']):
             form.add_error('new_password1','Elegí una contraseña diferente de la temporal.')
         else:
             with transaction.atomic():
-                if not Inscripcion.objects.filter(pk=ins.pk,temporal=True,estado='Confirmada').update(temporal=False):
+                values={'temporal':False}
+                if provisional:
+                    values.update(franja='adulto',condiciones='MC-2026-v1')
+                if not Inscripcion.objects.filter(pk=ins.pk,temporal=True,estado='Confirmada').update(**values):
                     return HttpResponse(status=409)
                 user=form.save()
             update_session_auth_hash(request,user)
             return redirect('/')
-    return render(request,'credenciales.html',dict(form=form))
+    return render(request,'credenciales.html',dict(form=form,provisional=provisional))

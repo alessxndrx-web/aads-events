@@ -3,5 +3,10 @@
 {% if manual %}<a href="/control/curso/">Volver al grupo</a><h1>Crear estudiante</h1>
 <p>El alta manual reserva una plaza aunque el registro público esté cerrado. El estudiante deberá cambiar la clave temporal al entrar. Guardá solo los datos autorizados.</p>
 {% else %}<h1>Creá tu contraseña personal</h1><p>Reemplazá la clave temporal antes de entrar al campus.</p>{% endif %}
+{% if provisional %}<p>Ingreso provisional por usuario. Tu correo todavía no está registrado; Rectoría podrá incorporarlo más adelante. No hay recuperación por correo hasta verificarlo.</p><details open><summary>Condiciones y privacidad · MC-2026-v1</summary>{% if staging %}Borrador para revisión. No ingresés datos personales reales.{% endif %}
+<p>Clase virtual gratuita para mayores de edad. Trabajá solo con las simulaciones de AADS. No uses datos privados ni interactúes con sistemas externos durante las prácticas.</p>
+<p>Alessandro Barrios, responsable de AADS · Pista Suburbana, detrás de Ofibodegas, Managua · <a href="mailto:gerencia@aads.education">gerencia@aads.education</a>.</p>
+<p>Rectoría y los proveedores técnicos necesarios para el servicio tratan datos de registro (incluidos usuario, carné y teléfono si los proporcionás), acceso, progreso, respuestas y asistencia para administrar la clase y sus constancias. Revisaremos los datos para su eliminación a los 90 días. Podés solicitar acceso o corrección al correo indicado. Recibir información de cursos es opcional.</p>
+<p>La constancia gratuita requiere dos controles de asistencia y entregar el desafío. No se exige nota mínima. La consulta del identificador permite verificar la vigencia de la constancia.</p></details>{% endif %}
 <form class="account" method="post">{% csrf_token %}{{form.as_p}}<button class="primary">{% if manual %}Crear cuenta{% else %}Guardar y entrar{% endif %}</button></form>
 </article></section>{% endblock %}

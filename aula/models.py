@@ -40,7 +40,7 @@ class Inscripcion(models.Model):
     usuario=models.OneToOneField(User,on_delete=models.PROTECT)
     codigo=models.UUIDField(default=uuid.uuid4,unique=True,editable=False)
     nombre=models.CharField(max_length=120)
-    correo=models.EmailField(unique=True)
+    correo=models.EmailField(unique=True,null=True,blank=True)
     pais=models.CharField(max_length=64,db_index=True)
     experiencia=models.CharField(max_length=15,choices=[(x,x) for x in ('Inicial','Intermedia','Avanzada')])
     publicidad=models.BooleanField(default=False)

@@ -76,6 +76,32 @@ class Campus(TestCase):
         self.assertContains(staff.post(path,data),'en uso')
         self.assertFalse(User.objects.filter(username=data['correo']).exists())
 
+    def test_preingreso_sin_correo(self):
+        import secrets
+        from django.test import Client
+        pw=secrets.token_urlsafe(18)
+        u=User.objects.create_user('alumno_provisional',password=pw)
+        r=Inscripcion.objects.create(usuario=u,alias='alumno_provisional',correo=None,
+            nombre='Preingreso',temporal=True,condiciones='',franja='sin_dato',envio='Prealta sin correo')
+        c=Client()
+        self.assertEqual(c.post('/',dict(username=r.alias,password=pw)).status_code,302)
+        self.assertEqual(c.get('/?m=I').url,'/renovar/')
+        self.assertContains(c.get('/renovar/'),'Ingreso provisional')
+        new=secrets.token_urlsafe(18)
+        data=dict(new_password1=new,new_password2=new)
+        self.assertEqual(c.post('/renovar/',data).status_code,200)
+        r.refresh_from_db()
+        self.assertTrue(r.temporal)
+        self.assertEqual(c.post('/renovar/',dict(data,edad='on',acepto='on')).status_code,302)
+        r.refresh_from_db()
+        self.assertFalse(r.temporal)
+        self.assertEqual(r.franja,'adulto')
+        self.assertEqual(r.condiciones,'MC-2026-v1')
+        self.assertIsNone(r.correo)
+        self.assertIsNone(r.verificado)
+        self.assertEqual(c.get('/control/curso/').status_code,403)
+        self.assertContains(c.get('/?m=I'),'arquitectura.txt')
+
     def test_reanudar(self):
         self.assertContains(self.client.get('/?m=I'),'arquitectura.txt')
         book=Cuaderno.objects.get()
