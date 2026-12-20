@@ -102,6 +102,12 @@ with sync_playwright() as pw:
     from aula.terminal import FILES
     for cmd in ('ls','cat '+FILES[n][0]):
      p.fill('#command input',cmd);p.press('#command input','Enter')
+    control=p.locator('#instrument select').first
+    control.select_option(index=1)
+    assert p.inner_text('#observation')
+    p.click('#attach')
+    assert p.input_value('#work textarea')
+    print('Instrumento',n,flush=True)
    if n<=12:
     p.fill('#work textarea','Ensayo personal')
     if n==1:

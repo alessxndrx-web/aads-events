@@ -59,6 +59,14 @@ with sync_playwright() as pw:
  def size(w):p.set_viewport_size(dict(width=w,height=900 if w>=1024 else 844))
  def go(route,status=200):
   r=p.goto(url+route);assert r.status==status,(route,r.status)
+ size(1440)
+ p.emulate_media(reduced_motion='no-preference')
+ go('/')
+ p.screenshot(path=out/'Carga.png')
+ p.wait_for_selector('.brandIntro',state='hidden')
+ p.emulate_media(reduced_motion='reduce')
+ snap('Portada',1440)
+ size(390);snap('Portada',390);size(1440)
  go('/?acceso');p.fill('[name=username]',u.username);p.fill('[name=password]',pw1);p.click('.account button')
  p.wait_for_selector('.railLab')
 
@@ -66,6 +74,10 @@ with sync_playwright() as pw:
  size(1440)
  assert p.locator('.cards article').count()==5
  snap('Laboratorios',1440,True)
+ p.click('#fold');p.reload()
+ assert p.is_visible('.labShell.folded')
+ snap('Compacta',1440)
+ p.click('#fold')
  go('/?masterclass')
  assert p.locator('.mc details').count()==6
  for d in p.locator('.mc summary').all():d.click()
@@ -81,9 +93,13 @@ with sync_playwright() as pw:
    p.fill('#command input',command);p.press('#command input','Enter')
   assert p.is_visible('#decision')
   p.wait_for_selector('output:has-text("Borrador guardado")')
+  p.locator('#instrument select').first.select_option(index=1)
+  p.wait_for_selector('output:has-text("Borrador guardado")')
+  p.wait_for_timeout(1800)
   snap(code,1440,True)
   p.reload()
   assert p.is_visible('#decision')
+  assert p.locator('#instrument select').first.evaluate('e=>e.selectedIndex')==1
   size(390);snap(code,390,True)
   print(code,issues[-3:],flush=True)
  b.close()

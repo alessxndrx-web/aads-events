@@ -137,6 +137,7 @@ def guardar(request,code):
         b.revision+=1
         b.save()
         return JsonResponse(dict(rev=b.revision))
+    payload['notes']=data.get('notes','')[:600]
     payload['trace']=data.get('trace','')[:1200]
     b.borrador=payload
     if op=='send' and 2<=n<=12 and not inspected(n,payload['trace']):

@@ -57,3 +57,11 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  document.querySelectorAll('.errorlist').forEach(el=>el.setAttribute('role','alert'))
 })
+
+
+try{
+ if(!sessionStorage.getItem('academy-intro')){
+   document.documentElement.classList.add('enterAcademy');
+   sessionStorage.setItem('academy-intro','1');
+ }
+}catch{}
