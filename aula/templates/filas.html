@@ -4,7 +4,7 @@
 <time>{{r.last|default:"Sin actividad"}} · Último módulo {{r.current.code|default:"—"}}</time>
 <p>{{r.attempts}} intentos · {{r.hits}} aciertos de práctica · {{r.errors}} errores · {{r.hints}} pistas</p>
 {% for n,count in r.counts %} INT-{{n}} × {{count}} · {% endfor %}
-{% for b in r.books %}<div class="resource">{{b.code}} · {{b.avance.paso}} completadas · {{b.avance.intentos}} intentos · {{b.enviado|default:"En curso"}} {% if b.puntos != None %}· {{b.puntos}}/6{% endif %}
+{% for b in r.books %}<div class="resource">{{b.code}} · {{b.avance.paso}} completadas · {{b.avance.intentos}} intentos · {{b.enviado|default:"En curso"}} {% if b.code == "D" and b.enviado %}· {% if b.valoracion %}Revisado{% else %}Por revisar{% endif %}{% endif %} {% if b.puntos != None %}· {{b.puntos}}/6{% endif %}
 {% if pk %}<p>Pistas {{b.pistas|join:", "|default:"—"}}</p>
 {% if b.enviado %}{% for k,v in b.entrega.items %}<p><b>{{k}}</b> · {{v}}</p>{% endfor %}
 {% if b.code == "D" %}<form method="post">{% csrf_token %}<label>Valoración docente para el estudiante · Evidencias 30 %, razonamiento 30 %, remediación 25 %, claridad 15 %<textarea name="review" maxlength="2000">{{b.valoracion}}</textarea></label><button>Guardar valoración</button></form>{% endif %}{% endif %}{% endif %}</div>{% endfor %}

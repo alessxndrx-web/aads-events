@@ -3,6 +3,7 @@ from django.contrib.auth.models import User
 from django.core.validators import RegexValidator
 
 class Evento(models.Model):
+    cupo=models.PositiveIntegerField(null=True,blank=True,help_text='Vacío usa el límite del servidor. Cero detiene nuevas altas. No permite exceder el límite configurado.')
     fase=models.CharField(max_length=12,default='activo',choices=[
         ('preparacion','Preparación · sin prácticas'),('activo','En curso'),
         ('lectura','Finalizado · solo lectura'),('cerrado','Finalizado · sin material')])

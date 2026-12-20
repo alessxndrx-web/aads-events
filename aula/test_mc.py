@@ -24,6 +24,30 @@ class Campus(TestCase):
         Inscripcion.objects.create(usuario=self.u,correo='test20@example.invalid',nombre='Prueba')
         self.client.force_login(self.u)
 
+    def test_constancia_mc(self):
+        from .models import Certificado
+        from django.utils.timezone import now
+        staff=self.teacher()
+        r=self.u.inscripcion
+        def issue():
+            staff.post('/rectoria/aula/inscripcion/',dict(action='emitir',_selected_action=r.pk,index=0))
+        self.client.get('/?m=D')
+        issue()
+        self.assertFalse(Certificado.objects.exists())
+        r.asistencia=True
+        r.save()
+        issue()
+        self.assertFalse(Certificado.objects.exists())
+        Cuaderno.objects.update(enviado=now())
+        issue()
+        issue()
+        cert=Certificado.objects.get()
+        path='/validar/'+str(cert.verificacion)+'/'
+        self.assertContains(self.client.get(path),'vigente')
+        cert.revocado=True
+        cert.save()
+        self.assertContains(self.client.get(path),'Revocado')
+
     def test_reanudar(self):
         self.assertContains(self.client.get('/?m=I'),'E-01')
         book=Cuaderno.objects.get()
@@ -126,6 +150,17 @@ class Campus(TestCase):
         self.assertContains(staff.get(path),'Ejemplo Hallazgo')
         self.assertEqual(staff.post(path,dict(review='Buen análisis')).status_code,302)
         self.assertContains(self.client.get('/?m=D'),'Buen análisis')
+        download=staff.post('/rectoria/aula/inscripcion/',dict(action='exportar',_selected_action=self.u.inscripcion.pk,index=0))
+        self.assertContains(download,'puntos_sobre_6')
+        self.assertContains(download,',14,Revisado,6,')
+
+    @override_settings(ADMISSION_LIMIT=40)
+    def test_limite_rectoria(self):
+        Evento.objects.update(cupo=1,abierto=True)
+        self.client.logout()
+        data=dict(franja='adulto',nombre='Ejemplo Uno',correo='otro@example.invalid',pais='NI',experiencia='Inicial',acepto='on',edad='on')
+        self.assertContains(self.client.post('/?alta',data),'límite de inscripciones')
+        self.assertEqual(Inscripcion.objects.count(),1)
 
 from django.test import TransactionTestCase,Client,skipUnlessDBFeature
 from django.db import connections
