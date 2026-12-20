@@ -12,7 +12,7 @@ from django.db import connections
 from django.core.management import call_command
 from aula.mc import instalar
 from aula.models import User,Inscripcion,Cuaderno,Intento,Evento,Modulo,Factor
-from aula.programa import ITEMS,EXAM,FIELDS,UNITS
+from aula.programa import CAMPUS_ORDER,ITEMS,EXAM,FIELDS,UNITS
 if settings.LIVE or os.getenv('PGHOST')!='127.0.0.1' or os.getenv('PGDATABASE')!='aads_qa_stress' or os.getenv('AADS_EPHEMERAL_BENCH')!='yes':
     raise RuntimeError('Solo ensayo local')
 settings.ALLOWED_HOSTS=['testserver']
@@ -45,7 +45,8 @@ for count in map(int,sys.argv[1:]):
                 timings.append(time.monotonic()-start)
                 assert r.status_code==200,(url,r.status_code)
                 return r
-            for code,(_,_,steps,_) in UNITS.items():
+            for code in CAMPUS_ORDER:
+                steps=UNITS[code][2]
                 check(c.get,'/?m='+code)
                 b=Cuaderno.objects.get(avance__alumno=u,avance__laboratorio__modulo__codigo=code)
                 for n in steps:
@@ -60,7 +61,7 @@ for count in map(int,sys.argv[1:]):
                     for op in ['draft','send']:
                         b.revision=check(c.post,url,dict(data,rev=b.revision,op=op)).json()['rev']
                 check(c.get,'/pulso/')
-            assert Intento.objects.filter(avance__alumno=u,razon=u.username,acierto=True).count()==12
+            assert Intento.objects.filter(avance__alumno=u,razon=u.username,acierto=True).count()==11
             assert Cuaderno.objects.get(pk=b.pk).puntos==6
         finally:connections.close_all()
     start=time.monotonic()

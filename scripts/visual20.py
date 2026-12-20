@@ -62,7 +62,7 @@ with sync_playwright() as pw:
  go('/?acceso');p.fill('[name=username]',u.username);p.fill('[name=password]',pw1);p.click('.account button')
  p.wait_for_selector('.railLab')
 
- for code in ['ET','I','II','III','V','IV','D','EV']:
+ for code in ['I','II','III','IV','V','D','EV']:
   go('/?m='+code)
   for w in [320,390,768,1440]:
    size(w)

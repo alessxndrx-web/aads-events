@@ -4,11 +4,11 @@ from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.http import Http404, JsonResponse
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
 from django.utils.timezone import now
 from django.views.decorators.http import require_POST
 from .models import Evento, Modulo, Laboratorio, Avance, Cuaderno, Intento
-from .programa import ITEMS, UNITS, VERSION, EXAM, FIELDS
+from .programa import ITEMS, UNITS, VERSION, EXAM, FIELDS, CAMPUS_ORDER, CAMPUS_TOTAL
 
 def instalar():
     for code in UNITS:
@@ -40,14 +40,16 @@ def campus(request,e,registro):
     books={b.avance.laboratorio_id:b for b in Cuaderno.objects.select_related('avance').filter(
         avance__alumno=request.user,avance__version=VERSION)}
     route=[]
-    for c,(title,hours,steps,intro) in UNITS.items():
+    for c in CAMPUS_ORDER:
+        title,hours,steps,intro=UNITS[c]
         if c not in modules:continue
         m=modules[c]
         b=books.get(m.laboratorio_id)
         route.append(dict(code=c,title=title,hours=hours,total=len(steps),state=m.estado,
                           done=b.avance.paso if b else 0,active=abierto(m,e)))
     code='EV' if 'evaluacion' in request.GET else request.GET.get('m','')
-    ctx=dict(registro=registro,evento=e,route=route,code=code,pulse=cambios(e),
+    if code and code not in CAMPUS_ORDER:return redirect('/')
+    ctx=dict(total_steps=CAMPUS_TOTAL,registro=registro,evento=e,route=route,code=code,pulse=cambios(e),
              done=sum(row['done'] for row in route))
     if e.fase in ('activo','lectura'):
         from .materiales import publicados
@@ -57,7 +59,7 @@ def campus(request,e,registro):
         if 'masterclass' in request.GET and not code:
             docs=list(resources)
             ctx['groups']=[(label,[d for d in docs if (d.modulo.codigo if d.modulo else '') in keys])
-                for label,keys in [('Materiales generales',('','ET','D','EV'))]+[('Pilar '+k+' · '+UNITS[k][0],(k,)) for k in ('I','II','III','V','IV')]]
+                for label,keys in [('Materiales generales',('','ET','D','EV'))]+[('Pilar '+k+' · '+UNITS[k][0],(k,)) for k in CAMPUS_ORDER[:5]]]
     if code and code in modules and e.fase in ('activo','lectura'):
         m=modules[code]
         title,hours,steps,intro=UNITS[code]
@@ -66,9 +68,9 @@ def campus(request,e,registro):
         if not b and active:
             a,_=Avance.objects.get_or_create(alumno=request.user,laboratorio=m.laboratorio,version=VERSION)
             b,_=Cuaderno.objects.get_or_create(avance=a,defaults={'orden':orden(steps)})
-        pos=list(UNITS).index(code)
+        pos=CAMPUS_ORDER.index(code)
         ctx.update(title=title,hours=hours,intro=intro,book=b,state=m.estado,active=active,
-            nextcode=(list(UNITS)+[''])[pos+1],objectives=[ITEMS[i]['objetivo'] for i in steps])
+            nextcode=(*CAMPUS_ORDER,'')[pos+1],objectives=[ITEMS[i]['objetivo'] for i in steps])
         if b:
             ctx.update(history=b.avance.intento_set.order_by('-fecha'),draft=b.borrador)
             if b.avance.paso<len(steps) and active:
@@ -99,6 +101,7 @@ def error(reason,status=400):
 @require_POST
 @transaction.atomic
 def guardar(request,code):
+    if code not in CAMPUS_ORDER:raise Http404
     if not settings.MC20 or not getattr(request,'_inscripcion',None):raise Http404
     # Compare-and-swap on the personal notebook under a row lock.
     m=get_object_or_404(Modulo,codigo=code)
@@ -122,7 +125,8 @@ def guardar(request,code):
         answers={k:data.get(k,'').strip() for k in keys}
         if any(len(v)>1000 or (n==14 and v not in ('','0','1','2','3')) for v in answers.values()):
             return error('Respuesta inválida.')
-        b.borrador=answers
+        b.borrador=dict(answers)
+        if n==13:b.borrador['audit']=data.get('audit','')[:10000]
         if op=='send':
             if not all(answers.values()):return error('Completá todos los campos.')
             if n==14:
@@ -137,6 +141,7 @@ def guardar(request,code):
         b.revision+=1
         b.save()
         return JsonResponse(dict(rev=b.revision))
+    payload['notes']=data.get('notes','')[:600]
     payload['trace']=data.get('trace','')[:1200]
     b.borrador=payload
     if op=='send' and 2<=n<=12 and not inspected(n,payload['trace']):

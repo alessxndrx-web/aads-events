@@ -2,9 +2,9 @@
 <html lang="es"><head><link rel="icon" href="{% static 'mark.svg' %}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}Masterclass de hacking ético{% endblock %} · AADS</title>
 <script src="{% static 'theme.js' %}"></script><link rel="stylesheet" href="{% static 'events.css' %}"><link rel="stylesheet" href="{% static 'academy.css' %}">
-<script defer src="{% static 'reloj.js' %}"></script>{% block extra %}{% endblock %}</head>
+<script defer src="{% static 'reloj.js' %}"></script>{% block extra %}{% endblock %}<link rel="stylesheet" href="{% static 'identity.css' %}"></head>
 <body{% if registro %} class="student"{% endif %}>{% if staging %}<div class="notice">Ensayo privado · Datos sintéticos · Usá un correo @example.invalid</div>{% endif %}<a href="#contenido" class="skip">Saltar al contenido</a>
-<header class="siteHead">{% if not user.is_authenticated %}<div class="dark"><div class="bar">Masterclass · Hacking ético en la era de la IA · Domingo 20 dic 2026
+{% if not user.is_staff %}<div class="brandIntro" aria-hidden="true"><strong>AADS<i></i></strong><span>Academy of Applied Digital Sciences</span><div></div></div>{% endif %}<header class="siteHead">{% if not user.is_authenticated %}<div class="dark"><div class="bar">Masterclass · Hacking ético en la era de la IA · Domingo 20 dic 2026
 <a href="/#masterclass">14:00 Nicaragua · Google Meet →</a></div></div>{% endif %}
 <div class="nav"><div class="row"><a class="brand" href="/">AADS<b>.</b></a><span class="sub">Academy of Applied Digital Sciences</span></div>
 {% if not user.is_authenticated %}<nav class="academyNav" aria-label="Principal"><a href="/">Inicio</a><details class="menu"><summary>Programas</summary><div><a href="/#programa-I"><b>I</b> Inteligencia artificial aplicada</a><a href="/#programa-II"><b>II</b> Hacking ético y pentesting</a><a href="/#programa-III"><b>III</b> Inteligencia artificial aplicada a la ciberseguridad</a><a href="/#programa-IV"><b>IV</b> Redes informáticas y seguridad de redes</a></div></details><a href="/#masterclass">Masterclass</a><a href="/#metodo">Metodología</a><a href="/#academia">Sobre AADS</a></nav>{% endif %}

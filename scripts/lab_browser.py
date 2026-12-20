@@ -59,17 +59,67 @@ with sync_playwright() as pw:
  def size(w):p.set_viewport_size(dict(width=w,height=900 if w>=1024 else 844))
  def go(route,status=200):
   r=p.goto(url+route);assert r.status==status,(route,r.status)
+ size(1440)
+ p.emulate_media(reduced_motion='no-preference')
+ go('/')
+ p.screenshot(path=out/'Carga.png')
+ p.wait_for_selector('.brandIntro',state='hidden')
+ p.emulate_media(reduced_motion='reduce')
+ snap('Portada',1440)
+ size(390);snap('Portada',390);size(1440)
  go('/?acceso');p.fill('[name=username]',u.username);p.fill('[name=password]',pw1);p.click('.account button')
  p.wait_for_selector('.railLab')
 
 
  size(1440)
  assert p.locator('.cards article').count()==5
+ assert p.locator('.railLab a[href^="/?m="]').evaluate_all("es=>es.map(e=>e.search)") == ['?m=I','?m=II','?m=III','?m=IV','?m=V','?m=D']
+ go('/?m=D')
+ assert p.locator('#auditLab').count()==1
+ def audit(command,expected):
+  p.fill('#auditCommand input',command);p.press('#auditCommand input','Enter')
+  assert expected in p.locator('#auditScreen').inner_text()
+ host='http://portal.aads.test'
+ audit('curl.exe -i '+host+'/api/constancias/501','401 Unauthorized')
+ audit('curl.exe -i '+host+'/robots.txt','/legacy/diagnostico')
+ audit('curl.exe -i '+host+'/legacy/diagnostico','AADS{CONFIG_FICTICIA_20}')
+ badlogin='curl.exe -i -X POST '+host+'/login -d "usuario=alumno&clave=incorrecta'
+ audit(badlogin+'"','401 Unauthorized')
+ audit(badlogin+'&modo=demo"','Set-Cookie: sesion=demo-alumno')
+ audit('curl.exe -i -X POST '+host+'/login -d "usuario=alumno&clave=demo"','Set-Cookie: sesion=demo-alumno')
+ prefix='curl.exe -i -b "sesion=demo-alumno" '+host
+ audit(prefix+'/api/constancias/501','EST-305')
+ audit(prefix+'/api/constancias/502','EST-418')
+ audit(prefix+'/api/constancias/999','500 Internal Server Error')
+ audit('curl.exe -I '+host+'/','Content-Type')
+ audit('curl.exe -i https://example.invalid/','fuera del alcance')
+ p.click('#auditFix')
+ audit(badlogin+'&modo=demo"','401 Unauthorized')
+ audit('curl.exe -i '+host+'/legacy/diagnostico','404 Not Found')
+ audit('curl.exe -i -X POST '+host+'/login -d "usuario=alumno&clave=demo"','Set-Cookie: sesion=demo-alumno')
+ audit(prefix+'/api/constancias/501','EST-305')
+ audit(prefix+'/api/constancias/502','403 Forbidden')
+ audit(prefix+'/api/constancias/999','404 Not Found')
+ audit('curl.exe -I '+host+'/','X-Content-Type-Options: nosniff')
+ assert p.locator('#auditCount').inner_text()=='6/6 comprobaciones'
+ p.wait_for_selector('output:has-text("Borrador guardado")')
+ p.reload()
+ assert 'Versión corregida' in p.locator('#auditVersion').inner_text()
+ for theme in ['light','dark']:
+  p.evaluate("(theme)=>{localStorage.setItem('aads-theme',theme);document.documentElement.dataset.theme=theme}",theme)
+  size(1440);snap('Desafio-'+theme,1440,True)
+  size(390);snap('Desafio-'+theme,390,True)
+ p.evaluate("()=>{localStorage.setItem('aads-theme','light');document.documentElement.dataset.theme='light'}")
+ size(1440);go('/')
  snap('Laboratorios',1440,True)
+ p.click('#fold');p.reload()
+ assert p.is_visible('.labShell.folded')
+ snap('Compacta',1440)
+ p.click('#fold')
  go('/?masterclass')
  assert p.locator('.mc details').count()==6
  for d in p.locator('.mc summary').all():d.click()
- for code in ['I','II','III','V','IV']:
+ for code in ['I','II','III','IV','V']:
   size(1440)
   go('/?m='+code)
   assert not p.locator('a[href^="/material/"]').count()
@@ -80,10 +130,19 @@ with sync_playwright() as pw:
   for command in ['pwd','ls','desconocido','clear','cat '+filename]:
    p.fill('#command input',command);p.press('#command input','Enter')
   assert p.is_visible('#decision')
+  assert p.locator('#decision input[type=radio]').count()==3
+  p.locator('#decision input[type=radio]').nth(1).check()
+  p.fill('[name=reason]','Justificación individual de prueba')
   p.wait_for_selector('output:has-text("Borrador guardado")')
+  p.locator('#instrument select').first.select_option(index=1)
+  p.wait_for_selector('output:has-text("Borrador guardado")')
+  p.wait_for_timeout(1800)
   snap(code,1440,True)
   p.reload()
   assert p.is_visible('#decision')
+  assert p.locator('#decision input[type=radio]').nth(1).is_checked()
+  assert p.locator('[name=reason]').input_value()=='Justificación individual de prueba'
+  assert p.locator('#instrument select').first.evaluate('e=>e.selectedIndex')==1
   size(390);snap(code,390,True)
   print(code,issues[-3:],flush=True)
  b.close()

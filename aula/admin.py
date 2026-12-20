@@ -40,13 +40,13 @@ def exportar(modeladmin,request,qs):
     fields=['codigo','nombre','correo','pais','experiencia','estado','fecha','asistencia','publicidad','condiciones']
     from django.conf import settings
     from .models import Cuaderno
-    from .programa import VERSION
-    extra=['actividades_sobre_14','desafio','puntos_sobre_6','fecha_evaluacion'] if settings.MC20 else []
+    from .programa import VERSION,CAMPUS_ORDER,CAMPUS_TOTAL
+    extra=[f'actividades_sobre_{CAMPUS_TOTAL}','desafio','puntos_sobre_6','fecha_evaluacion'] if settings.MC20 else []
     w.writerow(fields+['puntos_sobre_3','laboratorios_completos']+extra)
     resumen20={}
     if settings.MC20:
         for uid,code,paso,enviado,puntos,review in Cuaderno.objects.filter(
-            avance__alumno_id__in=qs.values('usuario_id'),avance__version=VERSION
+            avance__alumno_id__in=qs.values('usuario_id'),avance__version=VERSION,avance__laboratorio__modulo__codigo__in=CAMPUS_ORDER
         ).values_list('avance__alumno_id','avance__laboratorio__modulo__codigo','avance__paso','enviado','puntos','valoracion'):
             stats=resumen20.setdefault(uid,[0,'Sin entrega','',''])
             stats[0]+=paso

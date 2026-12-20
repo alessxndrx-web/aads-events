@@ -6,7 +6,6 @@ if(form){
   function save(op){
     clearTimeout(timer);
     const data=new FormData(form), version=serial;
-    if(document.querySelector('#decision') && data.get('choice'))data.set('choice',String(Number(data.get('choice'))-1));
     data.set('op',op);
     queue=queue.then(async()=>{
       if(conflict)return;
@@ -65,3 +64,18 @@ setInterval(async()=>{
 
 const menuLab=document.querySelector('#menuLab');
 menuLab.onclick=()=>menuLab.setAttribute('aria-expanded',String(menuLab.getAttribute('aria-expanded')!=='true'));
+
+
+const fold=document.querySelector('#fold');
+function compact(on){
+ document.querySelector('.labShell').classList.toggle('folded',on);
+ fold.textContent=on?'⇥':'⇤';
+ fold.setAttribute('aria-expanded',String(!on));
+ fold.setAttribute('aria-label',on?'Expandir barra lateral':'Compactar barra lateral');
+}
+try{compact(localStorage.getItem('compactAADS')==='yes');}catch{}
+fold.onclick=()=>{
+ const on=fold.getAttribute('aria-expanded')==='true';
+ compact(on);
+ try{localStorage.setItem('compactAADS',on?'yes':'no');}catch{}
+};

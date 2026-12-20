@@ -1,5 +1,5 @@
 {% if not pk %}<p>{{total}} registros · {{recent}} con ingreso o trabajo en 15 min · {{rows|length}} visibles</p>{% endif %}
-{% for r in rows %}<article><small>{{r.person.estado}} · {{r.done}}/14</small>
+{% for r in rows %}<article><small>{{r.person.estado}} · {{r.done}}/{{total_steps}}</small>
 <h3><a href="/control/curso/{{r.person.pk}}/">{{r.person.nombre}}</a> {% if r.support %}· Apoyo{% endif %}</h3>
 <time>{{r.last|default:"Sin actividad"}} · Último módulo {{r.current.code|default:"—"}}</time>
 <p>{{r.attempts}} intentos · {{r.hits}} aciertos de práctica · {{r.errors}} errores · {{r.hints}} pistas</p>
